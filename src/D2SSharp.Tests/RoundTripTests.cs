@@ -151,7 +151,7 @@ public class RoundTripTests
         item.Quality = ItemQuality.Unique;
         item.Flags |= ItemFlags.Identified | ItemFlags.Personalized;
         item.PersonalizedName = "TestName";
-        item.QualityData = new SetUniqueQualityData { FileIndex = 5 };
+        item.QualityData = new SetUniqueQualityData { SetUniqueFileIndex = 5 };
         AssertItemRoundTrip(item);
     }
 
@@ -235,7 +235,7 @@ public class RoundTripTests
         var item = CreateArmorItem("cap ", defense: 30, maxDur: 40, dur: 40);
         item.Quality = ItemQuality.Set;
         item.Flags |= ItemFlags.Identified;
-        item.QualityData = new SetUniqueQualityData { FileIndex = 10 };
+        item.QualityData = new SetUniqueQualityData { SetUniqueFileIndex = 10 };
         item.SetItemMask = 0b00101; // Bits 0 and 2 set
 
         // Main stats

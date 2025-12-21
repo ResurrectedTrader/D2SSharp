@@ -343,14 +343,7 @@ public partial class D2Save
     private PreviewItem CreatePreviewItem(Item item, Composits composit, ItemFlags flags = 0)
     {
         // Extract FileIndex from quality data if available
-        ushort fileIndex = item.QualityData switch
-        {
-            SetUniqueQualityData setUnique => setUnique.FileIndex,
-            InferiorQualityData inferior => inferior.FileIndex,
-            SuperiorQualityData superior => superior.FileIndex,
-            NormalBodyPartQualityData bodyPart => bodyPart.FileIndex,
-            _ => 0
-        };
+        ushort fileIndex = item.QualityData?.FileIndex ?? 0;
 
         return new PreviewItem
         {

@@ -1,0 +1,336 @@
+using D2SSharp.Data;
+using D2SSharp.Enums;
+using D2SSharp.IO;
+
+namespace D2SSharp.Model;
+
+/// <summary>
+/// Complete Diablo 2 save file model.
+/// </summary>
+public partial class D2Save
+{
+    /// <summary>File magic value: 0xAA55AA55</summary>
+    public const uint Magic = 0xAA55AA55;
+
+    /// <summary>Current save version (96 for 1.10+).</summary>
+    public const uint CurrentVersion = 96;
+
+    /// <summary>Save file version.</summary>
+    public uint Version { get; set; } = CurrentVersion;
+
+    /// <summary>Total file size in bytes (updated on write).</summary>
+    public uint FileSize { get; set; }
+
+    /// <summary>File checksum (updated on write).</summary>
+    public uint Checksum { get; set; }
+
+    /// <summary>Character section (319 bytes).</summary>
+    public Character Character { get; set; } = new();
+
+    /// <summary>Quest data section (298 bytes).</summary>
+    public QuestSection Quests { get; set; } = new();
+
+    /// <summary>Waypoint data section (80 bytes).</summary>
+    public WaypointSection Waypoints { get; set; } = new();
+
+    /// <summary>Player intro section (52 bytes).</summary>
+    public PlayerIntroSection PlayerIntro { get; set; } = new();
+
+    /// <summary>Player stats section (variable length).</summary>
+    public PlayerStats Stats { get; set; } = new();
+
+    /// <summary>Skills section (variable length).</summary>
+    public SkillsSection Skills { get; set; } = new();
+
+    /// <summary>Player items section.</summary>
+    public ItemsSection Items { get; set; } = new();
+
+    /// <summary>Corpse section.</summary>
+    public CorpseSection Corpses { get; set; } = new();
+
+    /// <summary>Mercenary items section (expansion only).</summary>
+    public MercItemsSection? MercItems { get; set; }
+
+    /// <summary>Iron golem section (expansion only).</summary>
+    public IronGolemSection? IronGolem { get; set; }
+
+    /// <summary>
+    /// Trailing data after all known sections (mod-specific extensions).
+    /// Preserved during round-trip for compatibility with modded saves.
+    /// </summary>
+    public byte[] TrailingData { get; set; } = [];
+
+    /// <summary>Whether this is an expansion (Lord of Destruction) save.</summary>
+    public bool IsExpansion => Character.Flags.HasFlag(CharacterFlags.Expansion);
+
+    /// <summary>
+    /// Reads a save file from a byte span.
+    /// </summary>
+    /// <param name="data">The save file data.</param>
+    /// <param name="externalData">External game data for parsing stats/items.</param>
+    /// <returns>The parsed save file.</returns>
+    public static D2Save Read(ReadOnlySpan<byte> data, IExternalData externalData)
+    {
+        var reader = new BitReader(data);
+        var save = new D2Save();
+
+        // Read file header
+        uint magic = reader.ReadUInt32();
+        if (magic != Magic)
+            throw new InvalidDataException($"Invalid save file magic: 0x{magic:X8}, expected 0x{Magic:X8}");
+
+        save.Version = reader.ReadUInt32();
+        save.FileSize = reader.ReadUInt32();
+        save.Checksum = reader.ReadUInt32();
+
+        // Read fixed sections
+        save.Character = Character.Read(ref reader);
+        save.Quests = QuestSection.Read(ref reader);
+        save.Waypoints = WaypointSection.Read(ref reader);
+        save.PlayerIntro = PlayerIntroSection.Read(ref reader);
+
+        // Read variable sections (pass save.Version for format selection)
+        save.Stats = PlayerStats.Read(ref reader, externalData, save.Version);
+        save.Skills = SkillsSection.Read(ref reader, save.Character.Class, save.Character.NumSkills);
+        save.Items = ItemsSection.Read(ref reader, externalData, save.Version);
+        save.Corpses = CorpseSection.Read(ref reader, externalData, save.Version);
+
+        // Expansion-only sections
+        if (save.Character.Flags.HasFlag(CharacterFlags.Expansion))
+        {
+            save.MercItems = MercItemsSection.Read(ref reader, externalData, save.Character.MercData.HasMerc, save.Version);
+            save.IronGolem = IronGolemSection.Read(ref reader, externalData, save.Version);
+        }
+
+        // Capture any remaining bytes (mod-specific trailing data)
+        int remainingBytes = reader.BitsRemaining >> 3;
+        if (remainingBytes > 0)
+        {
+            save.TrailingData = new byte[remainingBytes];
+            reader.ReadBytes(save.TrailingData);
+        }
+
+        return save;
+    }
+
+    /// <summary>
+    /// Writes a save file to a byte span.
+    /// </summary>
+    /// <param name="buffer">The buffer to write to (must be large enough).</param>
+    /// <param name="externalData">External game data for writing stats/items.</param>
+    /// <param name="targetVersion">Optional target version for format conversion. If null, uses current Version.</param>
+    /// <returns>The number of bytes written.</returns>
+    public int Write(Span<byte> buffer, IExternalData externalData, uint? targetVersion = null)
+    {
+        uint writeVersion = targetVersion ?? Version;
+
+        // Prepare for version conversion if needed (mutates data for new format)
+        PrepareForVersion(Version, writeVersion);
+
+        // Update Version permanently (data is now in the new format)
+        Version = writeVersion;
+
+        var writer = new BitWriter(buffer);
+
+        // Write file header (placeholders for size/checksum, updated at end)
+        writer.WriteUInt32(Magic);
+        writer.WriteUInt32(Version);
+        writer.WriteUInt32(0); // FileSize placeholder
+        writer.WriteUInt32(0); // Checksum placeholder
+
+        // Write fixed sections
+        Character.Write(ref writer);
+        Quests.Write(ref writer);
+        Waypoints.Write(ref writer);
+        PlayerIntro.Write(ref writer);
+
+        // Write variable sections (pass Version for format selection)
+        Stats.Write(ref writer, externalData, Version);
+        Skills.Write(ref writer);
+        Items.Write(ref writer, externalData, Version);
+        Corpses.Write(ref writer, externalData, Version);
+
+        // Expansion-only sections
+        if (Character.Flags.HasFlag(CharacterFlags.Expansion))
+        {
+            (MercItems ?? new MercItemsSection()).Write(ref writer, externalData, Character.MercData.HasMerc, Version);
+            (IronGolem ?? new IronGolemSection()).Write(ref writer, externalData, Version);
+        }
+
+        // Write trailing data (mod-specific extensions)
+        if (TrailingData.Length > 0)
+        {
+            writer.WriteBytes(TrailingData);
+        }
+
+        int bytesWritten = writer.BytesWritten;
+
+        // Update file size in header
+        BitConverter.TryWriteBytes(buffer.Slice(8, 4), (uint)bytesWritten);
+
+        // Update checksum
+        ChecksumCalculator.Update(buffer[..bytesWritten]);
+
+        return bytesWritten;
+    }
+
+    /// <summary>
+    /// Calculates an estimated buffer size for writing.
+    /// Returns a conservative estimate that should be large enough for most saves.
+    /// </summary>
+    /// <param name="save">The save file.</param>
+    /// <returns>Estimated buffer size in bytes.</returns>
+    public int EstimateSize()
+    {
+        // Base: file header (16) + character (319) + quest (298) + waypoint (80) + intro (52) = 765 bytes
+        int size = 765;
+
+        // Stats: ~33 bytes typical (16 stats * ~15 bits average + header)
+        size += 50;
+
+        // Skills: 2 + numSkills
+        size += 2 + Character.NumSkills;
+
+        // Items: very variable, estimate based on item count
+        // Average item is ~50-200 bytes
+        size += 4 + (Items.Count * 200);
+
+        // Corpse: header + corpses with items
+        size += 4;
+        foreach (var corpse in Corpses.Corpses)
+        {
+            size += 12 + (corpse.Items.Count * 200);
+        }
+
+        // Expansion sections
+        if (Character.Flags.HasFlag(CharacterFlags.Expansion))
+        {
+            // Merc items
+            size += 4 + ((MercItems?.Items.Count ?? 0) * 200);
+
+            // Iron golem
+            size += 3;
+            if (IronGolem?.GolemItem != null)
+            {
+                size += 200;
+            }
+        }
+
+        // Trailing data (mod-specific extensions)
+        size += TrailingData.Length;
+
+        // Add 20% buffer for safety
+        return (int)(size * 1.2);
+    }
+
+    /// <summary>
+    /// Verifies the checksum of save file data.
+    /// </summary>
+    public static bool VerifyChecksum(ReadOnlySpan<byte> data)
+    {
+        return ChecksumCalculator.Verify(data);
+    }
+
+    /// <summary>
+    /// Prepares the save data for writing to a specific version format.
+    /// Handles conversion between 1.14 (version 96) and D2R (version 97+) formats.
+    /// </summary>
+    private void PrepareForVersion(uint sourceVersion, uint targetVersion)
+    {
+        bool sourceIsD2R = sourceVersion > 96;
+        bool targetIsD2R = targetVersion > 96;
+
+        // Only convert if source and target formats differ
+        if (!sourceIsD2R && targetIsD2R)
+            Convert114ToD2R();
+        else if (sourceIsD2R && !targetIsD2R)
+            ConvertD2RTo114();
+    }
+
+    /// <summary>
+    /// Converts save data from 1.14 format to D2R format.
+    /// </summary>
+    private void Convert114ToD2R()
+    {
+        // 1. Copy name to Preview.Name
+        Character.Preview.Name = Character.Name;
+        Character.Name = "";
+
+        // 2. Populate Preview items ONLY for the 4 visible positions
+        // Note: Preview.LeftHand/RightHand are swapped relative to BodyLocation (character screen perspective)
+        foreach (var item in Items)
+        {
+            if (item.Position.Mode != ItemMode.Equipped) continue;
+
+            switch (item.Position.BodyLocation)
+            {
+                case BodyLocation.RightArm:
+                    // Primary weapon slot gets Targeting flag
+                    Character.Preview.LeftHand = CreatePreviewItem(item, Composits.LeftHand, ItemFlags.Targeting);
+                    break;
+                case BodyLocation.LeftArm:
+                    Character.Preview.RightHand = CreatePreviewItem(item, Composits.RightHand);
+                    break;
+                case BodyLocation.Torso:
+                    Character.Preview.Torso = CreatePreviewItem(item, Composits.Torso);
+                    break;
+                case BodyLocation.Head:
+                    Character.Preview.Head = CreatePreviewItem(item, Composits.Head);
+                    break;
+            }
+        }
+
+        // 3. Zero BodyLocation for stored items (D2R fails otherwise)
+        foreach (var item in Items)
+        {
+            if (item.Position.Mode != ItemMode.Equipped)
+                item.Position.BodyLocation = BodyLocation.None;
+        }
+    }
+
+    /// <summary>
+    /// Converts save data from D2R format to 1.14 format.
+    /// </summary>
+    private void ConvertD2RTo114()
+    {
+        // 1. Copy name from Preview.Name
+        Character.Name = Character.Preview.Name;
+        Character.Preview.Name = "";
+
+        // 2. Zero Preview items (1.14 doesn't use them)
+        Character.Preview.LeftHand = new PreviewItem();
+        Character.Preview.RightHand = new PreviewItem();
+        Character.Preview.Torso = new PreviewItem();
+        Character.Preview.Head = new PreviewItem();
+
+        // BodyLocation: keep as-is (1.14 handles None fine)
+    }
+
+    /// <summary>
+    /// Creates a PreviewItem from an equipped item.
+    /// </summary>
+    /// <param name="item">The equipped item.</param>
+    /// <param name="composit">The composit index for Transform lookup.</param>
+    /// <param name="flags">Optional flags to set on the preview item.</param>
+    private PreviewItem CreatePreviewItem(Item item, Composits composit, ItemFlags flags = 0)
+    {
+        // Extract FileIndex from quality data if available
+        ushort fileIndex = item.QualityData switch
+        {
+            SetUniqueQualityData setUnique => setUnique.FileIndex,
+            InferiorQualityData inferior => inferior.FileIndex,
+            SuperiorQualityData superior => superior.FileIndex,
+            NormalBodyPartQualityData bodyPart => bodyPart.FileIndex,
+            _ => 0
+        };
+
+        return new PreviewItem
+        {
+            Code = item.ItemCode,
+            Quality = item.Quality,
+            Flags = flags,
+            Transform = Character.AppearanceTints[(int)composit],
+            FileIndex = fileIndex
+        };
+    }
+}

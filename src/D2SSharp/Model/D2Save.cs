@@ -190,7 +190,6 @@ public partial class D2Save
     /// Calculates an estimated buffer size for writing.
     /// Returns a conservative estimate that should be large enough for most saves.
     /// </summary>
-    /// <param name="save">The save file.</param>
     /// <returns>Estimated buffer size in bytes.</returns>
     public int EstimateSize()
     {
@@ -203,28 +202,28 @@ public partial class D2Save
         // Skills: 2 + numSkills
         size += 2 + Character.NumSkills;
 
-        // Items: very variable, estimate based on item count
+        // Items: very variable, estimate based on item count including socketed items
         // Average item is ~50-200 bytes
-        size += 4 + (Items.Count * 200);
+        size += 4 + CountItemsRecursive(Items) * 200;
 
         // Corpse: header + corpses with items
         size += 4;
         foreach (var corpse in Corpses)
         {
-            size += 12 + (corpse.Items.Count * 200);
+            size += 12 + CountItemsRecursive(corpse.Items) * 200;
         }
 
         // Expansion sections
         if (Character.Flags.HasFlag(CharacterFlags.Expansion))
         {
             // Merc items
-            size += 4 + ((MercItems?.Items.Count ?? 0) * 200);
+            size += 4 + CountItemsRecursive(MercItems?.Items) * 200;
 
             // Iron golem
             size += 3;
             if (IronGolem?.GolemItem != null)
             {
-                size += 200;
+                size += CountItemsRecursive([IronGolem.GolemItem]) * 200;
             }
         }
 
@@ -233,6 +232,23 @@ public partial class D2Save
 
         // Add 20% buffer for safety
         return (int)(size * 1.2);
+    }
+
+    /// <summary>
+    /// Counts items recursively, including socketed items.
+    /// </summary>
+    private static int CountItemsRecursive(IEnumerable<Item?>? items)
+    {
+        if (items == null) return 0;
+
+        int count = 0;
+        foreach (var item in items)
+        {
+            if (item == null) continue;
+            count++; // Count this item
+            count += CountItemsRecursive(item.Sockets); // Count socketed items
+        }
+        return count;
     }
 
     /// <summary>

@@ -135,7 +135,7 @@ Each section defines a `Magic` constant used for validation. Useful for debuggin
 
 ## Testing
 
-Tests use `MockExternalData` which provides hardcoded stat/item info for common test cases. For full integration testing, use `TxtFileExternalData` with real game data.
+All tests use `TxtFileExternalData.Default` which provides embedded stat/item info for versions 96, 97, and 99. For modded saves, use a custom `TxtFileExternalData` instance loaded from mod-specific .txt files.
 
 Round-trip tests verify that read -> write produces identical bytes.
 

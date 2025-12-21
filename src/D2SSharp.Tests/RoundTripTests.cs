@@ -1,7 +1,7 @@
+using D2SSharp.Data;
 using D2SSharp.Enums;
 using D2SSharp.IO;
 using D2SSharp.Model;
-using D2SSharp.Tests.Mocks;
 using Xunit;
 
 namespace D2SSharp.Tests;
@@ -11,7 +11,6 @@ namespace D2SSharp.Tests;
 /// </summary>
 public class RoundTripTests
 {
-    private readonly MockExternalData _externalData = new();
 
     /// <summary>
     /// Tests round-trip for a minimal item (compact format).
@@ -501,18 +500,18 @@ public class RoundTripTests
         // Write item to buffer
         var writeBuffer = new byte[8192];
         var writer = new BitWriter(writeBuffer);
-        item.Write(ref writer, _externalData, D2Save.CurrentVersion);
+        item.Write(ref writer, TxtFileExternalData.Default, D2Save.CurrentVersion);
         int writtenBytes = writer.BytesWritten;
 
         // Read item back
         var readBuffer = writeBuffer.AsSpan(0, writtenBytes);
         var reader = new BitReader(readBuffer);
-        var readItem = Item.Read(ref reader, _externalData, D2Save.CurrentVersion);
+        var readItem = Item.Read(ref reader, TxtFileExternalData.Default, D2Save.CurrentVersion);
 
         // Write the read item again
         var rewriteBuffer = new byte[8192];
         var rewriter = new BitWriter(rewriteBuffer);
-        readItem.Write(ref rewriter, _externalData, D2Save.CurrentVersion);
+        readItem.Write(ref rewriter, TxtFileExternalData.Default, D2Save.CurrentVersion);
         int rewrittenBytes = rewriter.BytesWritten;
 
         // Compare
@@ -526,18 +525,18 @@ public class RoundTripTests
         // Write section to buffer
         var writeBuffer = new byte[65536];
         var writer = new BitWriter(writeBuffer);
-        section.Write(ref writer, _externalData, D2Save.CurrentVersion);
+        section.Write(ref writer, TxtFileExternalData.Default, D2Save.CurrentVersion);
         int writtenBytes = writer.BytesWritten;
 
         // Read section back
         var readBuffer = writeBuffer.AsSpan(0, writtenBytes);
         var reader = new BitReader(readBuffer);
-        var readSection = ItemsSection.Read(ref reader, _externalData, D2Save.CurrentVersion);
+        var readSection = ItemsSection.Read(ref reader, TxtFileExternalData.Default, D2Save.CurrentVersion);
 
         // Write the read section again
         var rewriteBuffer = new byte[65536];
         var rewriter = new BitWriter(rewriteBuffer);
-        readSection.Write(ref rewriter, _externalData, D2Save.CurrentVersion);
+        readSection.Write(ref rewriter, TxtFileExternalData.Default, D2Save.CurrentVersion);
         int rewrittenBytes = rewriter.BytesWritten;
 
         // Compare
@@ -551,13 +550,13 @@ public class RoundTripTests
         // Write section to buffer
         var writeBuffer = new byte[65536];
         var writer = new BitWriter(writeBuffer);
-        section.Write(ref writer, _externalData, D2Save.CurrentVersion);
+        section.Write(ref writer, TxtFileExternalData.Default, D2Save.CurrentVersion);
         int writtenBytes = writer.BytesWritten;
 
         // Read section back
         var readBuffer = writeBuffer.AsSpan(0, writtenBytes);
         var reader = new BitReader(readBuffer);
-        var readSection = IronGolemSection.Read(ref reader, _externalData, D2Save.CurrentVersion);
+        var readSection = IronGolemSection.Read(ref reader, TxtFileExternalData.Default, D2Save.CurrentVersion);
 
         // Verify socketed items were read correctly
         if (section.GolemItem != null)
@@ -579,7 +578,7 @@ public class RoundTripTests
         // Write the read section again
         var rewriteBuffer = new byte[65536];
         var rewriter = new BitWriter(rewriteBuffer);
-        readSection.Write(ref rewriter, _externalData, D2Save.CurrentVersion);
+        readSection.Write(ref rewriter, TxtFileExternalData.Default, D2Save.CurrentVersion);
         int rewrittenBytes = rewriter.BytesWritten;
 
         // Compare
@@ -593,13 +592,13 @@ public class RoundTripTests
         // Write section to buffer
         var writeBuffer = new byte[65536];
         var writer = new BitWriter(writeBuffer);
-        section.Write(ref writer, _externalData, D2Save.CurrentVersion);
+        section.Write(ref writer, TxtFileExternalData.Default, D2Save.CurrentVersion);
         int writtenBytes = writer.BytesWritten;
 
         // Read section back
         var readBuffer = writeBuffer.AsSpan(0, writtenBytes);
         var reader = new BitReader(readBuffer);
-        var readSection = CorpseSection.Read(ref reader, _externalData, D2Save.CurrentVersion);
+        var readSection = CorpseSection.Read(ref reader, TxtFileExternalData.Default, D2Save.CurrentVersion);
 
         // Verify corpse count and socketed items
         Assert.Equal(section.Count, readSection.Count);
@@ -631,7 +630,7 @@ public class RoundTripTests
         // Write the read section again
         var rewriteBuffer = new byte[65536];
         var rewriter = new BitWriter(rewriteBuffer);
-        readSection.Write(ref rewriter, _externalData, D2Save.CurrentVersion);
+        readSection.Write(ref rewriter, TxtFileExternalData.Default, D2Save.CurrentVersion);
         int rewrittenBytes = rewriter.BytesWritten;
 
         // Compare

@@ -462,7 +462,6 @@ These require careful implementation of the bit packing/unpacking logic. See dis
 | `src/D2SSharp/Data/TxtFileExternalData.cs` | Parse 1.09 columns |
 | `src/D2SSharp/Model/Item.cs` | Version-aware stat reading/writing |
 | `src/D2SSharp/Enums/StatId.cs` | Optional: legacy paired stats helper |
-| `src/D2SSharp.Tests/Mocks/MockExternalData.cs` | Update to return 1.09 columns |
 
 ---
 

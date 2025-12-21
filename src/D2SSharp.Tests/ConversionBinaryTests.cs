@@ -146,7 +146,7 @@ public class ConversionBinaryTests
             int size1 = pos1 - prev1;
             int size2 = pos2 - prev2;
             int diff = size2 - size1;
-            string diffStr = diff == 0 ? "=" : (diff > 0 ? $"+{diff}" : diff.ToString());
+            string diffStr = diff == 0 ? "=" : diff > 0 ? $"+{diff}" : diff.ToString();
 
             bool sizeMatch = size1 == size2;
             bool contentMatch = false;
@@ -184,9 +184,9 @@ public class ConversionBinaryTests
                         if (section1[j] != section2[j])
                         {
                             string ignoreReason = isIgnored
-                                ? (sectionName == "Items"
+                                ? sectionName == "Items"
                                     ? " (ignored: items compared separately, ordering may differ)"
-                                    : " (ignored: checksum differs due to item ordering)")
+                                    : " (ignored: checksum differs due to item ordering)"
                                 : "";
                             _output.WriteLine($"  ^ First diff at offset {j}: 0x{section1[j]:X2} vs 0x{section2[j]:X2}{ignoreReason}");
                             break;

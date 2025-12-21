@@ -26,6 +26,7 @@ bld/
 # NuGet
 *.nupkg
 *.snupkg
+nupkg/
 **/[Pp]ackages/*
 !**/[Pp]ackages/build/
 

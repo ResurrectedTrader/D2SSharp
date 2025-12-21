@@ -1,5 +1,8 @@
 # D2SSharp
 
+[![CI](https://github.com/ResurrectedTrader/D2SSharp/actions/workflows/ci.yml/badge.svg)](https://github.com/ResurrectedTrader/D2SSharp/actions/workflows/ci.yml)
+[![NuGet](https://img.shields.io/nuget/v/D2SSharp.svg)](https://www.nuget.org/packages/D2SSharp)
+
 A C# library for reading and writing Diablo 2 save files (.d2s character saves and .d2i shared stash files). Supports both the original Diablo 2: Lord of Destruction format (1.10+) and Diablo 2 Resurrected.
 
 ## Features

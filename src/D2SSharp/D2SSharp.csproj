@@ -6,11 +6,26 @@
     <Nullable>enable</Nullable>
     <LangVersion>preview</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <!-- NuGet Package Properties -->
+    <PackageId>D2SSharp</PackageId>
+    <Authors>ResurrectedTrader</Authors>
+    <Description>A C# library for reading and writing Diablo 2 save files (.d2s character saves and .d2i shared stash files). Supports both D2 LOD (version 96) and D2 Resurrected (version 97+) formats.</Description>
+    <PackageTags>diablo2;d2r;d2s;save-file;game-modding</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/ResurrectedTrader/D2SSharp</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/ResurrectedTrader/D2SSharp.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- Embed txt files for all versions -->
     <EmbeddedResource Include="Data\Txt\**\*.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="" />
   </ItemGroup>
 
 </Project>

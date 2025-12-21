@@ -39,7 +39,16 @@ dotnet test --logger "console;verbosity=detailed"
 The library requires game data tables to parse items correctly:
 
 - **IExternalData** (`Data/IExternalData.cs`): Interface for providing stat and item type information.
-- **TxtFileExternalData**: Loads from D2 .txt data files. Uses embedded data by default, or can load from a directory.
+- **TxtFileExternalData**: Loads from D2 .txt data files. Supports multiple versions with exact version matching.
+
+**Multi-version support:**
+```csharp
+// Uses embedded data for versions 96, 97, and 99
+var gameData = new TxtFileExternalData();
+
+// Or load from directory with version subdirectories (e.g., MyData/96/, MyData/99/)
+var gameData = new TxtFileExternalData(@"C:\path\to\MyData");
+```
 
 The external data provides:
 - `StatInfo`: Bit widths, save offsets, and value shifts for each stat ID
@@ -92,25 +101,26 @@ Key conversion logic in `D2Save.PrepareForVersion()`:
 ## Mod Compatibility
 
 - **TrailingData**: `D2Save.TrailingData` captures any bytes after the IronGolem section. These are preserved during round-trip for mod compatibility.
-- **TxtFileExternalData**: Load mod-specific .txt files for custom items/stats.
+- **TxtFileExternalData**: Load mod-specific .txt files for custom items/stats by providing a directory with version subdirectories.
 - Files with missing sections (e.g., Expansion flag set but no MercItems/IronGolem) will fail to parse.
 
 ## Section Magic Values
 
-Useful for debugging hex dumps:
+Each section defines a `Magic` constant used for validation. Useful for debugging hex dumps:
 
 | Section | Magic | Hex (LE) |
 |---------|-------|----------|
 | D2Save header | 0xAA55AA55 | `55 AA 55 AA` |
-| QuestSection | "Woo!" | `57 6F 6F 21` |
-| WaypointSection | "WS" | `57 53` |
+| QuestSection | "Woo!" (0x216F6F57) | `57 6F 6F 21` |
+| WaypointSection | "WS" (0x5357) | `57 53` |
 | PlayerIntroSection | 0x7701 | `01 77` |
-| PlayerStats | "gf" | `67 66` |
-| SkillsSection | "if" | `69 66` |
-| ItemsSection | "JM" | `4A 4D` |
-| CorpseSection | "JM" | `4A 4D` |
-| MercItemsSection | "jf" | `6A 66` |
-| IronGolemSection | "kf" | `6B 66` |
+| PlayerStats | "gf" (0x6667) | `67 66` |
+| SkillsSection | "if" (0x6669) | `69 66` |
+| ItemsSection | "JM" (0x4D4A) | `4A 4D` |
+| CorpseSection | "JM" (0x4D4A) | `4A 4D` |
+| MercItemsSection | "jf" (0x666A) | `6A 66` |
+| IronGolemSection | "kf" (0x666B) | `6B 66` |
+| Item (v96 only) | "JM" (0x4D4A) | `4A 4D` |
 
 ## Testing
 
@@ -120,10 +130,11 @@ Round-trip tests verify that read -> write produces identical bytes.
 
 ### Test Resources
 
-- `Resources/D2R/Normal/` - D2R format saves and stash files
-- `Resources/D2R/1.14/` - D2 1.14 format saves with .txt files for conversion testing
-- `Resources/D2R/1.15/` - D2R 1.15 format saves with .txt files
-- `Resources/D2R/Modded/` - Modded saves with custom .txt files
+Resources are organized by save version:
+- `Resources/96/` - D2 1.14 format saves (version 96)
+- `Resources/97/` - D2R format saves (version 97)
+- `Resources/99/` - D2R 1.5+ format saves (version 99)
+- `Resources/Modded/` - Modded saves with custom .txt files in `Txt/99/`
 
 ### Running Specific Test Groups
 

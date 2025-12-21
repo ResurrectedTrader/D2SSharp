@@ -48,6 +48,24 @@ public class D2SaveBenchmarks
         var save = D2Save.Read(_rokaBytes);
         return save.Write(_writeBuffer);
     }
+
+    [Benchmark]
+    public string Overlay_ReadName()
+    {
+        ref var overlay = ref D2SaveLayout.From(_rokaBytes);
+        return overlay.Name;
+    }
+
+    [Benchmark]
+    public void Overlay_ModifyAndChecksum()
+    {
+        // Make a copy so we don't corrupt the original
+        var copy = _rokaBytes.ToArray();
+        ref var overlay = ref D2SaveLayout.From(copy);
+        overlay.Name = "TestName";
+        overlay.Character.Level = 99;
+        D2SaveLayout.UpdateChecksum(copy);
+    }
 }
 
 /// <summary>

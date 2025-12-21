@@ -7,22 +7,31 @@ A C# library for reading and writing Diablo 2 save files (.d2s character saves a
 
 ## Features
 
-- Full round-tripping support - produces identical outputs, as verified by tests.
-- Supports providing external .txt files for loading characters that have been saved by mods.
-- Full read/write support for character save files (.d2s)
-- Shared stash file support (.d2i)
+- Full read/write support for character save files (.d2s) and shared stash (.d2i)
 - Supports D2 LOD (version 96) and D2R (version 97+) formats
+- Version conversion between D2 LOD and D2R formats
 - Complete item parsing including stats, sockets, runewords, and set bonuses
+- Full round-tripping support - produces identical outputs, as verified by tests
+- Separate [zero-copy overlay API](#overlay-api-zero-copy-access) for modifying header fields (name, level, flags, waypoints) without parsing the full save 
+- External .txt file support for modded game data
 - Zero external dependencies beyond .NET
 
-## Acknowledgments
+## Table of Contents
 
-This project was vibe coded with [Claude](https://claude.ai).
-
-Special thanks to:
-- [D2MOO](https://github.com/ThePhrozenKeep/D2MOO)
-- dschu012 for [d2s](https://github.com/dschu012/d2s)
-- Killshot
+- [Installation](#installation)
+- [Usage](#usage)
+  - [Reading a Character Save](#reading-a-character-save)
+  - [Modifying and Saving](#modifying-and-saving)
+  - [Reading Shared Stash](#reading-shared-stash)
+- [Overlay API (Zero-Copy Access)](#overlay-api-zero-copy-access)
+  - [Performance](#performance)
+  - [Overlay Limitations](#overlay-limitations)
+- [Save Format Versions](#save-format-versions)
+- [Version Conversion](#version-conversion)
+- [External Data](#external-data)
+- [Mod Compatibility](#mod-compatibility)
+- [Building](#building)
+- [Acknowledgments](#acknowledgments)
 
 ## Installation
 
@@ -74,9 +83,21 @@ int bytesWritten = save.Write(buffer);
 File.WriteAllBytes("MyCharacter.d2s", buffer.AsSpan(0, bytesWritten).ToArray());
 ```
 
-### Overlay API (Zero-Copy Access)
+### Reading Shared Stash
 
-For simple modifications to the fixed-size header sections, the overlay API provides direct memory access without parsing the entire save file. This is significantly faster and allocates no memory.
+```csharp
+byte[] stashBytes = File.ReadAllBytes("SharedStashSoftCoreV2.d2i");
+D2StashSave stash = D2StashSave.Read(stashBytes);
+
+foreach (var tab in stash)
+{
+    Console.WriteLine($"Tab: {tab.Name}, Items: {tab.Items.Count}");
+}
+```
+
+## Overlay API (Zero-Copy Access)
+
+For simple modifications to the fixed-size header sections, the overlay API provides direct memory access without parsing the entire save file.
 
 ```csharp
 using D2SSharp.Model;
@@ -86,13 +107,13 @@ byte[] data = File.ReadAllBytes("MyCharacter.d2s");
 // Get a reference directly into the byte array
 ref var overlay = ref D2SaveLayout.From(data);
 
-// Read and modify fields directly
-Console.WriteLine($"Name: {overlay.Character.Name}");
+// Read fields directly (Name is on D2SaveLayout, handles version differences)
+Console.WriteLine($"Name: {overlay.Name}");
 Console.WriteLine($"Level: {overlay.Character.Level}");
 Console.WriteLine($"Class: {overlay.Character.Class}");
 
 // Modify character
-overlay.Character.Name = "NewName";
+overlay.Name = "NewName";
 overlay.Character.MercData.Experience = 1000000;
 
 // Unlock all waypoints
@@ -103,15 +124,21 @@ D2SaveLayout.UpdateChecksum(data);
 File.WriteAllBytes("MyCharacter.d2s", data);
 ```
 
-#### Why Use the Overlay API?
+### Performance
 
-| Benefit | Description |
-|---------|-------------|
-| Zero allocation | Works directly on the byte array, no object creation |
-| No parsing | Instant access without reading items, stats, or skills |
-| Simple modifications | Perfect for quick edits like name, level, flags, waypoints |
+Benchmarks comparing full parsing vs overlay access (tested on a level 99 character with full inventory):
 
-#### Limitations
+| Operation | Time | Allocated |
+|-----------|------|-----------|
+| Full Deserialize | 56.1 μs | 225.8 KB |
+| Full Serialize | 28.4 μs | 122.5 KB |
+| Full Round-Trip | 86.5 μs | 348.3 KB |
+| **Overlay: Read Name** | **9.8 ns** | **32 B** |
+| **Overlay: Modify + Checksum** | **991 ns** | **2.3 KB** |
+
+The overlay API is **~5700x faster** for reading character name and **~87x faster** for modifying fields and updating the checksum compared to a full round-trip.
+
+### Overlay Limitations
 
 The overlay API only covers the fixed-size header sections (first 765 bytes):
 
@@ -125,50 +152,13 @@ The overlay API only covers the fixed-size header sections (first 765 bytes):
 
 **Not accessible via overlay**: Player stats (strength, vitality, gold, etc.), skills, items, corpses, mercenary items, iron golem. These require full parsing with `D2Save.Read()`.
 
-### Reading Shared Stash
-
-```csharp
-byte[] stashBytes = File.ReadAllBytes("SharedStashSoftCoreV2.d2i");
-D2StashSave stash = D2StashSave.Read(stashBytes);
-
-foreach (var tab in stash)
-{
-    Console.WriteLine($"Tab: {tab.Name}, Items: {tab.Items.Count}");
-}
-```
-
-## External Data
-
-The library includes embedded game data tables for versions 96, 97, and 99, which are used automatically. For modded games with custom items/stats, you can provide your own txt files:
-
-```csharp
-using D2SSharp.Data;
-
-// Load from a directory containing version subdirectories
-// Directory structure:
-//   MyTxtFiles/
-//     96/
-//       armor.txt, itemstatcost.txt, itemtypes.txt, misc.txt, weapons.txt
-//     99/
-//       armor.txt, itemstatcost.txt, itemtypes.txt, misc.txt, weapons.txt
-var modData = new TxtFileExternalData(@"C:\path\to\MyTxtFiles");
-
-// Or load from a single directory for a specific version
-var modData = new TxtFileExternalData(@"C:\path\to\MyTxtFiles\99", version: 99);
-
-// Then use it for reading/writing
-var save = D2Save.Read(File.ReadAllBytes("modded.d2s"), modData);
-```
-
-The library selects version data based on exact match with the save file's version. If the required version is not available, an exception is thrown listing the available versions.
-
 ## Save Format Versions
 
-| Version | Game | Notes                                     |
-|---------|------|-------------------------------------------|
-| 96      | D2 LOD 1.10+ | 32-bit item codes, 7-bit strings          |
-| 97      | D2 Resurrected | Huffman-encoded item codes, 7-bit strings |
-| 98+     | D2 Resurrected | Huffman-encoded item codes, 8-bit strings |
+| Version | Game | Notes |
+|---------|------|-------|
+| 96 | D2 LOD 1.10+ | 32-bit item codes, 7-bit strings |
+| 97 | D2 Resurrected | Huffman-encoded item codes, 7-bit strings |
+| 98+ | D2 Resurrected | Huffman-encoded item codes, 8-bit strings |
 
 ## Version Conversion
 
@@ -218,6 +208,31 @@ When comparing converted saves to saves created by the game:
 
 These differences do not affect gameplay - the converted saves are fully functional.
 
+## External Data
+
+The library includes embedded game data tables for versions 96, 97, and 99, which are used automatically. For modded games with custom items/stats, you can provide your own txt files:
+
+```csharp
+using D2SSharp.Data;
+
+// Load from a directory containing version subdirectories
+// Directory structure:
+//   MyTxtFiles/
+//     96/
+//       armor.txt, itemstatcost.txt, itemtypes.txt, misc.txt, weapons.txt
+//     99/
+//       armor.txt, itemstatcost.txt, itemtypes.txt, misc.txt, weapons.txt
+var modData = new TxtFileExternalData(@"C:\path\to\MyTxtFiles");
+
+// Or load from a single directory for a specific version
+var modData = new TxtFileExternalData(@"C:\path\to\MyTxtFiles\99", version: 99);
+
+// Then use it for reading/writing
+var save = D2Save.Read(File.ReadAllBytes("modded.d2s"), modData);
+```
+
+The library selects version data based on exact match with the save file's version. If the required version is not available, an exception is thrown listing the available versions.
+
 ## Mod Compatibility
 
 The library provides limited support for modded save files:
@@ -238,6 +253,16 @@ The library provides limited support for modded save files:
 dotnet build D2SSharp.sln
 dotnet test
 ```
+
+## Acknowledgments
+
+This project was vibe coded with [Claude](https://claude.ai).
+
+Special thanks to:
+- [D2MOO](https://github.com/ThePhrozenKeep/D2MOO)
+- dschu012 for [d2s](https://github.com/dschu012/d2s)
+- Killshot
+- BRE
 
 ## License
 

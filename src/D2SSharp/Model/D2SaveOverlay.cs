@@ -12,14 +12,14 @@ namespace D2SSharp.Model;
 public struct HeaderLayout
 {
     private const int Size = 16;
-    public const int FileOffset = 0;
+    internal const int FileOffset = 0;
 
     [FieldOffset(0)] public uint Magic;
     [FieldOffset(4)] public uint Version;
     [FieldOffset(8)] public uint FileSize;
     [FieldOffset(12)] public uint Checksum;
 
-    public readonly bool IsValid => Magic == D2Save.Magic;
+    internal readonly bool IsValid => Magic == D2Save.Magic;
 }
 
 /// <summary>
@@ -59,9 +59,9 @@ public struct PreviewItemLayout
     [FieldOffset(6)] public ushort FileIndex;
     [FieldOffset(8)] public ItemFlags Flags;
 
-    public readonly string CodeString
+    public string CodeString
     {
-        get
+        readonly get
         {
             Span<byte> bytes = stackalloc byte[4];
             MemoryMarshal.Write(bytes, in Code);
@@ -69,6 +69,13 @@ public struct PreviewItemLayout
             if (len < 0) len = 4;
             while (len > 0 && bytes[len - 1] == ' ') len--;
             return Encoding.ASCII.GetString(bytes[..len]);
+        }
+        set
+        {
+            Span<byte> bytes = stackalloc byte[4];
+            bytes.Clear();
+            Encoding.ASCII.GetBytes(value.AsSpan()[..Math.Min(value.Length, 4)], bytes);
+            Code = MemoryMarshal.Read<uint>(bytes);
         }
     }
 }
@@ -93,8 +100,8 @@ public unsafe struct PreviewDataLayout
     [FieldOffset(76)] private fixed byte _name[64];
     [FieldOffset(140)] public uint Unk1;
 
-    /// <summary>Character name (UTF-8, max 63 chars).</summary>
-    public string Name
+    /// <summary>Internal name field access for D2SaveLayout.Name property.</summary>
+    internal string Name
     {
         get
         {
@@ -143,7 +150,7 @@ public struct SkillLayout
 public unsafe struct CharacterLayout
 {
     private const int Size = 319;
-    public const int FileOffset = 0x10;
+    internal const int FileOffset = 0x10;
 
     [FieldOffset(0)] public uint WeaponSwitch;
     [FieldOffset(4)] private fixed byte _name[16];
@@ -167,8 +174,8 @@ public unsafe struct CharacterLayout
     [FieldOffset(159)] public MercDataLayout MercData;
     [FieldOffset(175)] public PreviewDataLayout Preview;
 
-    /// <summary>Character name (ASCII, max 15 chars).</summary>
-    public string Name
+    /// <summary>Internal name field access for D2SaveLayout.Name property.</summary>
+    internal string Name
     {
         get
         {
@@ -262,16 +269,16 @@ public unsafe struct QuestsDifficultyLayout
     }
 
     /// <summary>Sets quest flags by act (1-5) and slot index.</summary>
-    public void SetQuest(int act, int slot, QuestFlags flags)
+    public void SetQuest(int act, int questIndex, QuestFlags flags)
     {
         Span<QuestFlags> quests = MemoryMarshal.CreateSpan(ref Unsafe.As<byte, QuestFlags>(ref _actI[0]), 48);
         int index = act switch
         {
-            1 => slot,
-            2 => 8 + slot,
-            3 => 16 + slot,
-            4 => 24 + slot,
-            5 => 32 + slot,
+            1 => questIndex,
+            2 => 8 + questIndex,
+            3 => 16 + questIndex,
+            4 => 24 + questIndex,
+            5 => 32 + questIndex,
             _ => throw new ArgumentOutOfRangeException(nameof(act))
         };
         quests[index] = flags;
@@ -285,7 +292,7 @@ public unsafe struct QuestsDifficultyLayout
 public struct QuestSectionLayout
 {
     private const int Size = 298;
-    public const int FileOffset = 0x14F;
+    internal const int FileOffset = 0x14F;
 
     [FieldOffset(0)] public uint Magic;
     [FieldOffset(4)] public uint Version;
@@ -294,7 +301,7 @@ public struct QuestSectionLayout
     [FieldOffset(106)] public QuestsDifficultyLayout Nightmare;
     [FieldOffset(202)] public QuestsDifficultyLayout Hell;
 
-    public readonly bool IsValid => Magic == QuestSection.Magic;
+    internal readonly bool IsValid => Magic == QuestSection.Magic;
 }
 
 /// <summary>
@@ -352,7 +359,7 @@ public unsafe struct WaypointDifficultyLayout
 public struct WaypointSectionLayout
 {
     private const int Size = 80;
-    public const int FileOffset = 0x279;
+    internal const int FileOffset = 0x279;
 
     [FieldOffset(0)] public ushort Magic;
     [FieldOffset(2)] public uint Version;
@@ -361,7 +368,7 @@ public struct WaypointSectionLayout
     [FieldOffset(32)] public WaypointDifficultyLayout Nightmare;
     [FieldOffset(56)] public WaypointDifficultyLayout Hell;
 
-    public readonly bool IsValid => Magic == WaypointSection.Magic;
+    internal readonly bool IsValid => Magic == WaypointSection.Magic;
 
     /// <summary>Unlocks all waypoints for all difficulties.</summary>
     public void UnlockAllWaypoints()
@@ -380,7 +387,7 @@ public struct WaypointSectionLayout
 public unsafe struct PlayerIntroSectionLayout
 {
     private const int Size = 52;
-    public const int FileOffset = 0x2C9;
+    internal const int FileOffset = 0x2C9;
 
     [FieldOffset(0)] public ushort Header;
     [FieldOffset(2)] public ushort SectionSize;
@@ -398,7 +405,7 @@ public unsafe struct PlayerIntroSectionLayout
     public Span<byte> NpcIntroNightmare => MemoryMarshal.CreateSpan(ref _npcIntroNightmare[0], 8);
     public Span<byte> NpcIntroHell => MemoryMarshal.CreateSpan(ref _npcIntroHell[0], 8);
 
-    public readonly bool IsValid => Header == PlayerIntroSection.Magic;
+    internal readonly bool IsValid => Header == PlayerIntroSection.Magic;
 }
 
 /// <summary>
@@ -416,11 +423,33 @@ public struct D2SaveLayout
     [FieldOffset(PlayerIntroSectionLayout.FileOffset)] public PlayerIntroSectionLayout PlayerIntro;
 
     /// <summary>Validates all section magic values.</summary>
-    public readonly bool IsValid =>
+    private readonly bool IsValid =>
         Header.IsValid &&
         Quests.IsValid &&
         Waypoints.IsValid &&
         PlayerIntro.IsValid;
+
+    /// <summary>
+    /// Character name (version-aware).
+    /// Version 96-97 stores name in Character section, version 98+ stores in Preview section.
+    /// </summary>
+    public string Name
+    {
+        get => Header.Version > 97 ? Character.Preview.Name : Character.Name;
+        set
+        {
+            if (Header.Version > 97)
+            {
+                Character.Preview.Name = value;
+                Character.Name = "";
+            }
+            else
+            {
+                Character.Name = value;
+                Character.Preview.Name = "";
+            }
+        }
+    }
 
     /// <summary>
     /// Gets a reference to the layout from a byte span.

@@ -30,10 +30,10 @@ public class OverlayTests
         Assert.Equal(parsed.Version, overlay.Header.Version);
         Assert.Equal(parsed.FileSize, overlay.Header.FileSize);
         Assert.Equal(parsed.Checksum, overlay.Header.Checksum);
-        Assert.True(overlay.Header.IsValid);
 
-        // Character basics
-        Assert.Equal(parsed.Character.Name, overlay.Character.Name);
+        // Character basics (Name is version-aware on D2SaveLayout)
+        var expectedName = parsed.Version > 97 ? parsed.Character.Preview.Name : parsed.Character.Name;
+        Assert.Equal(expectedName, overlay.Name);
         Assert.Equal(parsed.Character.Class, overlay.Character.Class);
         Assert.Equal(parsed.Character.Level, overlay.Character.Level);
         Assert.Equal(parsed.Character.Flags, overlay.Character.Flags);
@@ -73,7 +73,6 @@ public class OverlayTests
         Assert.Equal(parsed.Character.Preview.GuildEmblemColor, overlay.Character.Preview.GuildEmblemColor);
         Assert.Equal(parsed.Character.Preview.ExpansionExperience, overlay.Character.Preview.ExpansionExperience);
         Assert.Equal(parsed.Character.Preview.ClassicExperience, overlay.Character.Preview.ClassicExperience);
-        Assert.Equal(parsed.Character.Preview.Name, overlay.Character.Preview.Name);
         Assert.Equal(parsed.Character.Preview.Unk1, overlay.Character.Preview.Unk1);
 
         // Preview items
@@ -97,12 +96,10 @@ public class OverlayTests
         Assert.Equal(parsed.Character.SwitchRightSkill.SkillId, overlay.Character.SwitchRightSkill.SkillId);
 
         // Quest section
-        Assert.True(overlay.Quests.IsValid);
         Assert.Equal(parsed.Quests.Version, overlay.Quests.Version);
         Assert.Equal(parsed.Quests.SectionSize, overlay.Quests.SectionSize);
 
         // Waypoint section
-        Assert.True(overlay.Waypoints.IsValid);
         Assert.Equal(parsed.Waypoints.Version, overlay.Waypoints.Version);
         Assert.Equal(parsed.Waypoints.SectionSize, overlay.Waypoints.SectionSize);
 
@@ -115,7 +112,6 @@ public class OverlayTests
         }
 
         // Player intro section
-        Assert.True(overlay.PlayerIntro.IsValid);
         Assert.Equal(parsed.PlayerIntro.SectionSize, overlay.PlayerIntro.SectionSize);
     }
 
@@ -142,18 +138,29 @@ public class OverlayTests
     }
 
     [Theory]
+    [InlineData("Resources/96/Soska.d2s")]
     [InlineData("Resources/97/Amazon.d2s")]
-    public void Overlay_ModifyNameAndVerify(string resourcePath)
+    [InlineData("Resources/99/Soska.d2s")]
+    public void Overlay_NameProperty(string resourcePath)
     {
         var data = File.ReadAllBytes(resourcePath);
 
         ref var overlay = ref D2SaveLayout.From(data);
+        var originalName = overlay.Name;
+        Assert.False(string.IsNullOrEmpty(originalName));
 
-        overlay.Character.Name = "TestName";
+        overlay.Name = "TestName";
         D2SaveLayout.UpdateChecksum(data);
 
+        // Verify via Name property
+        Assert.Equal("TestName", overlay.Name);
+
+        // Verify parsed model agrees
         var parsed = D2Save.Read(data);
-        Assert.Equal("TestName", parsed.Character.Name);
+        if (overlay.Header.Version > 97)
+            Assert.Equal("TestName", parsed.Character.Preview.Name);
+        else
+            Assert.Equal("TestName", parsed.Character.Name);
         Assert.True(D2Save.VerifyChecksum(data));
     }
 

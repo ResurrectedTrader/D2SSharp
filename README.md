@@ -74,6 +74,57 @@ int bytesWritten = save.Write(buffer);
 File.WriteAllBytes("MyCharacter.d2s", buffer.AsSpan(0, bytesWritten).ToArray());
 ```
 
+### Overlay API (Zero-Copy Access)
+
+For simple modifications to the fixed-size header sections, the overlay API provides direct memory access without parsing the entire save file. This is significantly faster and allocates no memory.
+
+```csharp
+using D2SSharp.Model;
+
+byte[] data = File.ReadAllBytes("MyCharacter.d2s");
+
+// Get a reference directly into the byte array
+ref var overlay = ref D2SaveLayout.From(data);
+
+// Read and modify fields directly
+Console.WriteLine($"Name: {overlay.Character.Name}");
+Console.WriteLine($"Level: {overlay.Character.Level}");
+Console.WriteLine($"Class: {overlay.Character.Class}");
+
+// Modify character
+overlay.Character.Name = "NewName";
+overlay.Character.MercData.Experience = 1000000;
+
+// Unlock all waypoints
+overlay.Waypoints.UnlockAllWaypoints();
+
+// Update checksum and save
+D2SaveLayout.UpdateChecksum(data);
+File.WriteAllBytes("MyCharacter.d2s", data);
+```
+
+#### Why Use the Overlay API?
+
+| Benefit | Description |
+|---------|-------------|
+| Zero allocation | Works directly on the byte array, no object creation |
+| No parsing | Instant access without reading items, stats, or skills |
+| Simple modifications | Perfect for quick edits like name, level, flags, waypoints |
+
+#### Limitations
+
+The overlay API only covers the fixed-size header sections (first 765 bytes):
+
+| Section | Supported Fields |
+|---------|-----------------|
+| Header | Version, FileSize, Checksum |
+| Character | Name, Level, Class, Flags, MercData, Hotkeys, Appearance |
+| Quests | All quest flags for all difficulties |
+| Waypoints | All waypoint flags for all difficulties |
+| PlayerIntro | NPC/Quest intro flags |
+
+**Not accessible via overlay**: Player stats (strength, vitality, gold, etc.), skills, items, corpses, mercenary items, iron golem. These require full parsing with `D2Save.Read()`.
+
 ### Reading Shared Stash
 
 ```csharp

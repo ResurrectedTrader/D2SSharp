@@ -22,11 +22,11 @@ public partial class MercData
     /// <summary>Mercenary experience points.</summary>
     public uint Experience { get; set; }
 
-    /// <summary>Whether the mercenary is dead.</summary>
+    /// <summary>Whether the mercenary is dead (bit 16).</summary>
     public bool IsDead
     {
-        get => (Flags & 0x01) != 0;
-        set => Flags = value ? Flags | 0x01u : Flags & ~0x01u;
+        get => (Flags & 0x00010000) != 0;
+        set => Flags = value ? Flags | 0x00010000u : Flags & ~0x00010000u;
     }
 
     /// <summary>Whether a mercenary exists (has been hired).</summary>

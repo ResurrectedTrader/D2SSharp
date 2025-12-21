@@ -263,13 +263,13 @@ public class IntegrationTests
         var data = File.ReadAllBytes(Path.Combine("Resources", "99", "SharedStashSoftCoreV2.d2i"));
 
         // Read stash
-        var stash = D2StashSave.Read(data, externalData, saveVersion: 99);
+        var stash = D2StashSave.Read(data, externalData);
         Assert.NotEmpty(stash);
 
         // Write stash back
         var buffer = new byte[data.Length * 2];
         var writer = new BitWriter(buffer);
-        stash.Write(ref writer, externalData, saveVersion: 99);
+        stash.Write(ref writer, externalData);
         int written = writer.BytesWritten;
 
         // Compare

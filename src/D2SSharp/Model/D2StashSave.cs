@@ -13,15 +13,14 @@ public partial class D2StashSave : List<D2StashTab>
     /// </summary>
     /// <param name="reader">The bit reader.</param>
     /// <param name="externalData">External game data for parsing items.</param>
-    /// <param name="saveVersion">Save file version (97+ for D2R format).</param>
     /// <returns>The parsed stash save containing all tabs.</returns>
-    public static D2StashSave Read(ref BitReader reader, IExternalData externalData, uint saveVersion)
+    public static D2StashSave Read(ref BitReader reader, IExternalData externalData)
     {
         var save = new D2StashSave();
 
         while (reader.BitsRemaining > D2StashTab.HeaderSize * 8)
         {
-            save.Add(D2StashTab.Read(ref reader, externalData, saveVersion));
+            save.Add(D2StashTab.Read(ref reader, externalData));
         }
 
         return save;
@@ -32,12 +31,11 @@ public partial class D2StashSave : List<D2StashTab>
     /// </summary>
     /// <param name="data">The stash file data.</param>
     /// <param name="externalData">External game data for parsing items.</param>
-    /// <param name="saveVersion">Save file version (97+ for D2R format).</param>
     /// <returns>The parsed stash save containing all tabs.</returns>
-    public static D2StashSave Read(ReadOnlySpan<byte> data, IExternalData externalData, uint saveVersion)
+    public static D2StashSave Read(ReadOnlySpan<byte> data, IExternalData externalData)
     {
         var reader = new BitReader(data);
-        return Read(ref reader, externalData, saveVersion);
+        return Read(ref reader, externalData);
     }
 
     /// <summary>
@@ -45,12 +43,12 @@ public partial class D2StashSave : List<D2StashTab>
     /// </summary>
     /// <param name="writer">The bit writer.</param>
     /// <param name="externalData">External game data for writing items.</param>
-    /// <param name="saveVersion">Save file version (97+ for D2R format).</param>
-    public void Write(ref BitWriter writer, IExternalData externalData, uint saveVersion)
+    /// <param name="targetVersion">Optional target version for format conversion. If null, uses current Version.</param>
+    public void Write(ref BitWriter writer, IExternalData externalData, uint? targetVersion = null)
     {
         foreach (var tab in this)
         {
-            tab.Write(ref writer, externalData, saveVersion);
+            tab.Write(ref writer, externalData, targetVersion);
         }
     }
 }

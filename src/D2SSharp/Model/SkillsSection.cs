@@ -81,11 +81,9 @@ public partial class SkillsSection
         var section = new SkillsSection { CharacterClass = characterClass };
 
         // Verify magic "if"
-        byte i = reader.ReadByte();
-        byte f = reader.ReadByte();
-
-        if (i != 'i' || f != 'f')
-            throw new InvalidDataException("Invalid skills section magic");
+        ushort magic = reader.ReadUInt16();
+        if (magic != Magic)
+            throw new InvalidDataException($"Invalid skills section magic: 0x{magic:X4}");
 
         section.SkillLevels = new byte[skillCount];
         reader.ReadBytes(section.SkillLevels);
@@ -99,8 +97,7 @@ public partial class SkillsSection
     public void Write(ref BitWriter writer)
     {
         // Write magic "if"
-        writer.WriteByte((byte)'i');
-        writer.WriteByte((byte)'f');
+        writer.WriteUInt16(Magic);
 
         writer.WriteBytes(SkillLevels);
     }

@@ -48,11 +48,9 @@ public partial class WaypointSection
         var section = new WaypointSection();
 
         // Verify magic "WS"
-        byte w = reader.ReadByte();
-        byte s = reader.ReadByte();
-
-        if (w != 'W' || s != 'S')
-            throw new InvalidDataException("Invalid waypoint section magic");
+        ushort magic = reader.ReadUInt16();
+        if (magic != Magic)
+            throw new InvalidDataException($"Invalid waypoint section magic: 0x{magic:X4}");
 
         section.Version = reader.ReadUInt32();
         section.SectionSize = reader.ReadUInt16();
@@ -69,8 +67,7 @@ public partial class WaypointSection
     /// </summary>
     public void Write(ref BitWriter writer)
     {
-        writer.WriteByte((byte)'W');
-        writer.WriteByte((byte)'S');
+        writer.WriteUInt16(Magic);
 
         writer.WriteUInt32(Version);
         writer.WriteUInt16(SectionSize);

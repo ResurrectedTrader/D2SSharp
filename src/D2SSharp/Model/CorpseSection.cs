@@ -26,11 +26,9 @@ public partial class CorpseSection
         var section = new CorpseSection();
 
         // Verify magic "JM"
-        byte j = reader.ReadByte();
-        byte m = reader.ReadByte();
-
-        if (j != 'J' || m != 'M')
-            throw new InvalidDataException($"Invalid corpse section magic: {(char)j}{(char)m}");
+        ushort magic = reader.ReadUInt16();
+        if (magic != Magic)
+            throw new InvalidDataException($"Invalid corpse section magic: 0x{magic:X4}");
 
         ushort corpseCount = reader.ReadUInt16();
 
@@ -51,8 +49,7 @@ public partial class CorpseSection
     public void Write(ref BitWriter writer, IExternalData externalData, uint saveVersion)
     {
         // Write magic "JM"
-        writer.WriteByte((byte)'J');
-        writer.WriteByte((byte)'M');
+        writer.WriteUInt16(Magic);
 
         writer.WriteUInt16((ushort)Corpses.Count);
 

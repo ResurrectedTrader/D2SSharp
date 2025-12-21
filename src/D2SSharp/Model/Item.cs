@@ -144,11 +144,9 @@ public partial class Item
         if (saveVersion <= 96)
         {
             // Verify magic "JM"
-            byte j = reader.ReadByte();
-            byte m = reader.ReadByte();
-
-            if (j != 'J' || m != 'M')
-                throw new InvalidDataException($"Invalid item magic: {(char)j}{(char)m}");
+            ushort magic = reader.ReadUInt16();
+            if (magic != Magic)
+                throw new InvalidDataException($"Invalid item magic: 0x{magic:X4}");
         }
 
         // Read flags
@@ -521,8 +519,7 @@ public partial class Item
         if (saveVersion <= 96)
         {
             // Write magic "JM"
-            writer.WriteByte((byte)'J');
-            writer.WriteByte((byte)'M');
+            writer.WriteUInt16(Magic);
         }
 
         // Prepare flags for writing (C++: set JUSTSAVED, clear INIT)

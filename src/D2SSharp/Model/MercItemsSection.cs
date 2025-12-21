@@ -26,11 +26,9 @@ public partial class MercItemsSection
         var section = new MercItemsSection();
 
         // Verify magic "jf"
-        byte j = reader.ReadByte();
-        byte f = reader.ReadByte();
-
-        if (j != 'j' || f != 'f')
-            throw new InvalidDataException($"Invalid merc items section magic: {(char)j}{(char)f}");
+        ushort magic = reader.ReadUInt16();
+        if (magic != Magic)
+            throw new InvalidDataException($"Invalid merc items section magic: 0x{magic:X4}");
 
         // C++ only writes the 'JM' items section if a mercenary exists.
         // If no merc, the next section ('kf' iron golem) follows immediately.
@@ -52,8 +50,7 @@ public partial class MercItemsSection
     public void Write(ref BitWriter writer, IExternalData externalData, bool hasMerc, uint saveVersion)
     {
         // Write magic "jf"
-        writer.WriteByte((byte)'j');
-        writer.WriteByte((byte)'f');
+        writer.WriteUInt16(Magic);
 
         // C++ writes 'JM' section if merc exists (even with 0 items)
         if (hasMerc)

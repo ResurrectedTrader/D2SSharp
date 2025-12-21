@@ -48,11 +48,9 @@ public partial class PlayerStats
         var stats = new PlayerStats();
 
         // Verify magic "gf"
-        byte g = reader.ReadByte();
-        byte f = reader.ReadByte();
-
-        if (g != 'g' || f != 'f')
-            throw new InvalidDataException("Invalid stats section magic");
+        ushort magic = reader.ReadUInt16();
+        if (magic != Magic)
+            throw new InvalidDataException($"Invalid stats section magic: 0x{magic:X4}");
 
         // Read stats until terminator
         while (true)
@@ -97,8 +95,7 @@ public partial class PlayerStats
     public void Write(ref BitWriter writer, IExternalData externalData, uint saveVersion)
     {
         // Write magic "gf"
-        writer.WriteByte((byte)'g');
-        writer.WriteByte((byte)'f');
+        writer.WriteUInt16(Magic);
 
         // Write each stat
         foreach (var stat in Stats)

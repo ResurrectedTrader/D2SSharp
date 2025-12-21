@@ -26,11 +26,9 @@ public partial class IronGolemSection
         var section = new IronGolemSection();
 
         // Verify magic "kf"
-        byte k = reader.ReadByte();
-        byte f = reader.ReadByte();
-
-        if (k != 'k' || f != 'f')
-            throw new InvalidDataException($"Invalid iron golem section magic: {(char)k}{(char)f}");
+        ushort magic = reader.ReadUInt16();
+        if (magic != Magic)
+            throw new InvalidDataException($"Invalid iron golem section magic: 0x{magic:X4}");
 
         byte hasGolem = reader.ReadByte();
 
@@ -51,8 +49,7 @@ public partial class IronGolemSection
     public void Write(ref BitWriter writer, IExternalData externalData, uint saveVersion)
     {
         // Write magic "kf"
-        writer.WriteByte((byte)'k');
-        writer.WriteByte((byte)'f');
+        writer.WriteUInt16(Magic);
 
         writer.WriteByte((byte)(GolemItem != null ? 1 : 0));
 

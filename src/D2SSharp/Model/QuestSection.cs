@@ -50,14 +50,10 @@ public partial class QuestSection
     {
         var section = new QuestSection();
 
-        // Verify magic - "Woo!"
-        byte w = reader.ReadByte();
-        byte o1 = reader.ReadByte();
-        byte o2 = reader.ReadByte();
-        byte excl = reader.ReadByte();
-
-        if (w != 'W' || o1 != 'o' || o2 != 'o' || excl != '!')
-            throw new InvalidDataException("Invalid quest section magic");
+        // Verify magic "Woo!"
+        uint magic = reader.ReadUInt32();
+        if (magic != Magic)
+            throw new InvalidDataException($"Invalid quest section magic: 0x{magic:X8}");
 
         section.Version = reader.ReadUInt32();
         section.SectionSize = reader.ReadUInt16();
@@ -75,10 +71,7 @@ public partial class QuestSection
     public void Write(ref BitWriter writer)
     {
         // Write magic "Woo!"
-        writer.WriteByte((byte)'W');
-        writer.WriteByte((byte)'o');
-        writer.WriteByte((byte)'o');
-        writer.WriteByte((byte)'!');
+        writer.WriteUInt32(Magic);
 
         writer.WriteUInt32(Version);
         writer.WriteUInt16(SectionSize);

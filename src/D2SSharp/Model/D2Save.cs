@@ -197,7 +197,7 @@ public partial class D2Save
 
         // Corpse: header + corpses with items
         size += 4;
-        foreach (var corpse in Corpses.Corpses)
+        foreach (var corpse in Corpses)
         {
             size += 12 + (corpse.Items.Count * 200);
         }

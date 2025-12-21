@@ -347,7 +347,8 @@ public class RoundTripTests
             Items = [socketedArmor, CreateWeaponItem("axe ", maxDur: 30, dur: 25)]
         };
 
-        var section = new CorpseSection { Corpses = [corpse] };
+        var section = new CorpseSection();
+        section.Add(corpse);
         AssertCorpseSectionRoundTrip(section);
     }
 
@@ -357,7 +358,7 @@ public class RoundTripTests
     [Fact]
     public void RoundTrip_CorpseSection_Empty()
     {
-        var section = new CorpseSection { Corpses = [] };
+        var section = new CorpseSection();
         AssertCorpseSectionRoundTrip(section);
     }
 
@@ -601,11 +602,11 @@ public class RoundTripTests
         var readSection = CorpseSection.Read(ref reader, _externalData, D2Save.CurrentVersion);
 
         // Verify corpse count and socketed items
-        Assert.Equal(section.Corpses.Count, readSection.Corpses.Count);
-        for (int c = 0; c < section.Corpses.Count; c++)
+        Assert.Equal(section.Count, readSection.Count);
+        for (int c = 0; c < section.Count; c++)
         {
-            var originalCorpse = section.Corpses[c];
-            var readCorpse = readSection.Corpses[c];
+            var originalCorpse = section[c];
+            var readCorpse = readSection[c];
             Assert.Equal(originalCorpse.Items.Count, readCorpse.Items.Count);
 
             for (int i = 0; i < originalCorpse.Items.Count; i++)

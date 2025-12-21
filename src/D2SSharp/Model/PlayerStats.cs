@@ -7,20 +7,17 @@ namespace D2SSharp.Model;
 /// <summary>
 /// Player stats section (variable length, bit-packed).
 /// </summary>
-public partial class PlayerStats
+public partial class PlayerStats : List<Stat>
 {
     /// <summary>Section magic: "gf" (0x6667)</summary>
     public const ushort Magic = 0x6667;
-
-    /// <summary>Individual stat values.</summary>
-    public List<Stat> Stats { get; set; } = [];
 
     /// <summary>
     /// Gets a stat value by ID.
     /// </summary>
     public long GetStat(StatId statId)
     {
-        var stat = Stats.FirstOrDefault(s => s.Id == statId);
+        var stat = this.FirstOrDefault(s => s.Id == statId);
         return stat?.Id == statId ? stat.Value : 0;
     }
 
@@ -29,14 +26,14 @@ public partial class PlayerStats
     /// </summary>
     public void SetStat(StatId statId, long value, int layer = 0)
     {
-        var index = Stats.FindIndex(s => s.Id == statId);
+        var index = FindIndex(s => s.Id == statId);
         if (index >= 0)
         {
-            Stats[index] = new Stat(statId, layer, value);
+            this[index] = new Stat(statId, layer, value);
         }
         else
         {
-            Stats.Add(new Stat(statId, layer, value));
+            Add(new Stat(statId, layer, value));
         }
     }
 
@@ -80,7 +77,7 @@ public partial class PlayerStats
                 value = reader.ReadBits(statInfo.CsvBits);
             }
 
-            stats.Stats.Add(new Stat(statId, layer, value));
+            stats.Add(new Stat(statId, layer, value));
         }
 
         // Align to byte boundary after reading stats
@@ -98,7 +95,7 @@ public partial class PlayerStats
         writer.WriteUInt16(Magic);
 
         // Write each stat
-        foreach (var stat in Stats)
+        foreach (var stat in this)
         {
             var statInfo = externalData.GetStatInfo(stat.Id, saveVersion);
 

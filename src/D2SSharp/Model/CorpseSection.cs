@@ -7,13 +7,10 @@ namespace D2SSharp.Model;
 /// Corpse section (contains items on dead player's corpses).
 /// C++ supports multiple corpses (D2_NUM_CORPSES), though typically only 0 or 1 exist.
 /// </summary>
-public partial class CorpseSection
+public partial class CorpseSection : List<Corpse>
 {
     /// <summary>Section magic: "JM" (0x4D4A)</summary>
     public const ushort Magic = 0x4D4A;
-
-    /// <summary>List of corpses (C++ supports multiple via D2_NUM_CORPSES).</summary>
-    public List<Corpse> Corpses { get; set; } = [];
 
     /// <summary>
     /// Reads a corpse section from a BitReader.
@@ -34,7 +31,7 @@ public partial class CorpseSection
 
         for (int i = 0; i < corpseCount; i++)
         {
-            section.Corpses.Add(Corpse.Read(ref reader, externalData, saveVersion));
+            section.Add(Corpse.Read(ref reader, externalData, saveVersion));
         }
 
         return section;
@@ -51,9 +48,9 @@ public partial class CorpseSection
         // Write magic "JM"
         writer.WriteUInt16(Magic);
 
-        writer.WriteUInt16((ushort)Corpses.Count);
+        writer.WriteUInt16((ushort)Count);
 
-        foreach (var corpse in Corpses)
+        foreach (var corpse in this)
         {
             corpse.Write(ref writer, externalData, saveVersion);
         }

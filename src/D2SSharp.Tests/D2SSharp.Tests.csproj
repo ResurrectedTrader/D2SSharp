@@ -6,6 +6,8 @@
         <Nullable>enable</Nullable>
         <LangVersion>preview</LangVersion>
         <IsPackable>false</IsPackable>
+        <OutputType>Exe</OutputType>
+        <StartupObject>D2SSharp.Tests.BenchmarkRunner</StartupObject>
     </PropertyGroup>
 
     <ItemGroup>
@@ -19,6 +21,7 @@
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
+        <PackageReference Include="BenchmarkDotNet" Version="0.14.0" />
     </ItemGroup>
 
     <ItemGroup>

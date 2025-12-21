@@ -38,6 +38,9 @@ nupkg/
 coverage*.json
 coverage*.xml
 
+# Benchmark artifacts
+BenchmarkDotNet.Artifacts/
+
 # Build artifacts
 *.dll
 *.exe

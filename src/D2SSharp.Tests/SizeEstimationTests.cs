@@ -270,48 +270,6 @@ public class SizeEstimationTests
         };
     }
 
-    private static Item CreateMaxStatRareRing(StorePage page, int x, int y)
-    {
-        return new Item
-        {
-            Flags = ItemFlags.Identified,
-            Version = 96,
-            Position = new ItemPosition
-            {
-                Mode = ItemMode.Stored,
-                StorePage = page,
-                InvX = (byte)x,
-                InvY = (byte)y
-            },
-            ItemCodeString = "rin ",
-            ItemSeed = 0xABCDEF01,
-            ItemLevel = 99,
-            Quality = ItemQuality.Rare,
-            QualityData = new RareCraftQualityData
-            {
-                RarePrefixId = 100,
-                RareSuffixId = 100,
-                Prefixes = [200, 250, 300],
-                Suffixes = [100, 150, 200]
-            },
-            Stats =
-            [
-                // 4 attributes (would display as "+X to all attributes" in game)
-                new Stat(StatId.Strength, 0, 30),
-                new Stat(StatId.Dexterity, 0, 30),
-                new Stat(StatId.Vitality, 0, 30),
-                new Stat(StatId.Energy, 0, 30),
-                // 4 resists (would display as "+X% to all resistances" in game)
-                new Stat(StatId.FireResist, 0, 40),
-                new Stat(StatId.LightningResist, 0, 40),
-                new Stat(StatId.ColdResist, 0, 40),
-                new Stat(StatId.PoisonResist, 0, 40),
-                new Stat(StatId.AttackRating, 0, 100),
-                new Stat(StatId.IncreasedAttackSpeed, 0, 20)
-            ]
-        };
-    }
-
     private static Item CreateSocketedPersonalizedWand(StorePage page, int x, int y, string personalizedName)
     {
         return new Item

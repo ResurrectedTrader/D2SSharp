@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Reflection;
-using D2SSharp.Data;
 using D2SSharp.Enums;
 using D2SSharp.Model;
 using Xunit;
@@ -34,8 +33,6 @@ public class ConversionReflectiveTests
     [Fact]
     public void Convert_114_To_D2R()
     {
-        var externalData = new TxtFileExternalData();
-
         // Load old save (version 96)
         var oldData = File.ReadAllBytes(Path.Combine("Resources", "96", "Soska.d2s"));
         _output.WriteLine($"=== CONVERTING 1.14 -> D2R ===");
@@ -46,8 +43,8 @@ public class ConversionReflectiveTests
         _output.WriteLine($"Expected (D2R): {expectedData.Length} bytes");
 
         // Parse both saves
-        var oldSave = D2Save.Read(oldData, externalData);
-        var expectedSave = D2Save.Read(expectedData, externalData);
+        var oldSave = D2Save.Read(oldData);
+        var expectedSave = D2Save.Read(expectedData);
 
         _output.WriteLine($"");
         _output.WriteLine($"Source: {oldSave.Character.Name}, Level {oldSave.Character.Level}, Version {oldSave.Version}, Items: {oldSave.Items.Count}");
@@ -58,14 +55,14 @@ public class ConversionReflectiveTests
 
         // Write converted save with target version (triggers format conversion)
         var buffer = new byte[expectedData.Length * 2];
-        int written = oldSave.Write(buffer, externalData, expectedSave.Version);
+        int written = oldSave.Write(buffer, expectedSave.Version);
         var convertedData = buffer.AsSpan(0, written).ToArray();
 
         _output.WriteLine($"Converted: {written} bytes");
         _output.WriteLine($"");
 
         // Parse converted save
-        var convertedSave = D2Save.Read(convertedData, externalData);
+        var convertedSave = D2Save.Read(convertedData);
 
         // Full reflective comparison (excluding items - those use position matching)
         _output.WriteLine($"=== SAVE COMPARISON (Expected vs Converted) ===");
@@ -90,8 +87,6 @@ public class ConversionReflectiveTests
     [Fact]
     public void Convert_D2R_To_114()
     {
-        var externalData = new TxtFileExternalData();
-
         // Load new D2R save
         var newData = File.ReadAllBytes(Path.Combine("Resources", "99", "Soska.d2s"));
         _output.WriteLine($"=== CONVERTING D2R -> 1.14 ===");
@@ -102,8 +97,8 @@ public class ConversionReflectiveTests
         _output.WriteLine($"Expected (1.14): {expectedData.Length} bytes");
 
         // Parse both saves
-        var newSave = D2Save.Read(newData, externalData);
-        var expectedSave = D2Save.Read(expectedData, externalData);
+        var newSave = D2Save.Read(newData);
+        var expectedSave = D2Save.Read(expectedData);
 
         _output.WriteLine($"");
         _output.WriteLine($"Source: {newSave.Character.Name}, Level {newSave.Character.Level}, Version {newSave.Version}, Items: {newSave.Items.Count}");
@@ -114,14 +109,14 @@ public class ConversionReflectiveTests
 
         // Write converted save with target version (triggers format conversion)
         var buffer = new byte[expectedData.Length * 2];
-        int written = newSave.Write(buffer, externalData, expectedSave.Version);
+        int written = newSave.Write(buffer, expectedSave.Version);
         var convertedData = buffer.AsSpan(0, written).ToArray();
 
         _output.WriteLine($"Converted: {written} bytes");
         _output.WriteLine($"");
 
         // Parse converted save
-        var convertedSave = D2Save.Read(convertedData, externalData);
+        var convertedSave = D2Save.Read(convertedData);
 
         // Full reflective comparison (excluding items - those use position matching)
         _output.WriteLine($"=== SAVE COMPARISON (Expected vs Converted) ===");

@@ -27,8 +27,6 @@ public class ConversionBinaryTests
     [Fact]
     public void Convert_114_To_D2R()
     {
-        var externalData = new TxtFileExternalData();
-
         // Load old save (version 96)
         var oldData = File.ReadAllBytes(Path.Combine("Resources", "96", "Soska.d2s"));
         _output.WriteLine($"=== CONVERTING 1.14 -> D2R (Binary) ===");
@@ -39,8 +37,8 @@ public class ConversionBinaryTests
         _output.WriteLine($"Expected (D2R): {expectedData.Length} bytes");
 
         // Parse source save
-        var oldSave = D2Save.Read(oldData, externalData);
-        var expectedSave = D2Save.Read(expectedData, externalData);
+        var oldSave = D2Save.Read(oldData);
+        var expectedSave = D2Save.Read(expectedData);
 
         _output.WriteLine($"");
         _output.WriteLine($"Source: {oldSave.Character.Name}, Level {oldSave.Character.Level}, Version {oldSave.Version}, Items: {oldSave.Items.Count}");
@@ -51,19 +49,19 @@ public class ConversionBinaryTests
 
         // Write converted save with target version (triggers format conversion)
         var buffer = new byte[expectedData.Length * 2];
-        int written = oldSave.Write(buffer, externalData, expectedSave.Version);
+        int written = oldSave.Write(buffer, expectedSave.Version);
         var convertedData = buffer.AsSpan(0, written).ToArray();
 
         _output.WriteLine($"Converted: {written} bytes");
         _output.WriteLine($"");
 
         // Section comparison
-        var sectionDiffs = CompareSections("Expected", expectedData, externalData, expectedSave.Version,
-                                            "Converted", convertedData, externalData, expectedSave.Version);
+        var sectionDiffs = CompareSections("Expected", expectedData, expectedSave.Version,
+                                            "Converted", convertedData, expectedSave.Version);
 
         // Item comparison
         _output.WriteLine($"");
-        var itemDiffs = CompareItemsBinary(expectedSave.Items, oldSave.Items, externalData, expectedSave.Version);
+        var itemDiffs = CompareItemsBinary(expectedSave.Items, oldSave.Items, expectedSave.Version);
 
         var totalDiffs = sectionDiffs + itemDiffs;
         _output.WriteLine($"");
@@ -79,8 +77,6 @@ public class ConversionBinaryTests
     [Fact]
     public void Convert_D2R_To_114()
     {
-        var externalData = new TxtFileExternalData();
-
         // Load new D2R save
         var newData = File.ReadAllBytes(Path.Combine("Resources", "99", "Soska.d2s"));
         _output.WriteLine($"=== CONVERTING D2R -> 1.14 (Binary) ===");
@@ -91,8 +87,8 @@ public class ConversionBinaryTests
         _output.WriteLine($"Expected (1.14): {expectedData.Length} bytes");
 
         // Parse source save
-        var newSave = D2Save.Read(newData, externalData);
-        var expectedSave = D2Save.Read(expectedData, externalData);
+        var newSave = D2Save.Read(newData);
+        var expectedSave = D2Save.Read(expectedData);
 
         _output.WriteLine($"");
         _output.WriteLine($"Source: {newSave.Character.Name}, Level {newSave.Character.Level}, Version {newSave.Version}, Items: {newSave.Items.Count}");
@@ -103,19 +99,19 @@ public class ConversionBinaryTests
 
         // Write converted save with target version (triggers format conversion)
         var buffer = new byte[expectedData.Length * 2];
-        int written = newSave.Write(buffer, externalData, expectedSave.Version);
+        int written = newSave.Write(buffer, expectedSave.Version);
         var convertedData = buffer.AsSpan(0, written).ToArray();
 
         _output.WriteLine($"Converted: {written} bytes");
         _output.WriteLine($"");
 
         // Section comparison (informational - sections will differ due to format differences)
-        var sectionDiffs = CompareSections("Expected", expectedData, externalData, expectedSave.Version,
-                                            "Converted", convertedData, externalData, expectedSave.Version);
+        var sectionDiffs = CompareSections("Expected", expectedData, expectedSave.Version,
+                                            "Converted", convertedData, expectedSave.Version);
 
         // Item comparison (ignore BodyLocation for stored items - D2R doesn't preserve it)
         _output.WriteLine($"");
-        var itemDiffs = CompareItemsBinary(expectedSave.Items, newSave.Items, externalData, expectedSave.Version,
+        var itemDiffs = CompareItemsBinary(expectedSave.Items, newSave.Items, expectedSave.Version,
                                             ignoreStoredBodyLocation: true);
 
         var totalDiffs = sectionDiffs + itemDiffs;
@@ -127,13 +123,13 @@ public class ConversionBinaryTests
 
     #region Section Comparison
 
-    private int CompareSections(string name1, byte[] data1, IExternalData ext1, uint version1,
-                                 string name2, byte[] data2, IExternalData ext2, uint version2)
+    private int CompareSections(string name1, byte[] data1, uint version1,
+                                 string name2, byte[] data2, uint version2)
     {
         _output.WriteLine($"=== SECTION COMPARISON: {name1} vs {name2} ===");
 
-        var positions1 = ParseSectionPositions(data1, ext1, version1);
-        var positions2 = ParseSectionPositions(data2, ext2, version2);
+        var positions1 = ParseSectionPositions(data1, version1);
+        var positions2 = ParseSectionPositions(data2, version2);
 
         _output.WriteLine($"");
         _output.WriteLine($"{"Section",-15} {name1,12} {name2,12} {"Diff",8} {"Status",-10}");
@@ -209,7 +205,7 @@ public class ConversionBinaryTests
         return differences;
     }
 
-    private List<(string Name, int ByteOffset)> ParseSectionPositions(byte[] data, IExternalData externalData, uint version)
+    private List<(string Name, int ByteOffset)> ParseSectionPositions(byte[] data, uint version)
     {
         var positions = new List<(string Name, int ByteOffset)>();
         var reader = new BitReader(data);
@@ -238,7 +234,7 @@ public class ConversionBinaryTests
         positions.Add(("PlayerIntro", reader.BytePosition));
 
         // Stats (variable)
-        PlayerStats.Read(ref reader, externalData, version);
+        PlayerStats.Read(ref reader, TxtFileExternalData.Default, version);
         positions.Add(("Stats", reader.BytePosition));
 
         // Skills (variable)
@@ -246,20 +242,20 @@ public class ConversionBinaryTests
         positions.Add(("Skills", reader.BytePosition));
 
         // Items (variable)
-        ItemsSection.Read(ref reader, externalData, version);
+        ItemsSection.Read(ref reader, TxtFileExternalData.Default, version);
         positions.Add(("Items", reader.BytePosition));
 
         // Corpses (variable)
-        CorpseSection.Read(ref reader, externalData, version);
+        CorpseSection.Read(ref reader, TxtFileExternalData.Default, version);
         positions.Add(("Corpses", reader.BytePosition));
 
         // Expansion sections
         if (character.Flags.HasFlag(CharacterFlags.Expansion))
         {
-            MercItemsSection.Read(ref reader, externalData, character.MercData.HasMerc, version);
+            MercItemsSection.Read(ref reader, TxtFileExternalData.Default, character.MercData.HasMerc, version);
             positions.Add(("MercItems", reader.BytePosition));
 
-            IronGolemSection.Read(ref reader, externalData, version);
+            IronGolemSection.Read(ref reader, TxtFileExternalData.Default, version);
             positions.Add(("IronGolem", reader.BytePosition));
         }
 
@@ -270,7 +266,7 @@ public class ConversionBinaryTests
 
     #region Item Binary Comparison
 
-    private int CompareItemsBinary(ItemsSection expected, ItemsSection converted, IExternalData externalData, uint version, bool ignoreStoredBodyLocation = false)
+    private int CompareItemsBinary(ItemsSection expected, ItemsSection converted, uint version, bool ignoreStoredBodyLocation = false)
     {
         _output.WriteLine($"=== ITEM BINARY COMPARISON ===");
         _output.WriteLine($"Expected: {expected.Count} items, Converted: {converted.Count} items");
@@ -319,8 +315,8 @@ public class ConversionBinaryTests
                         convItem.Position.BodyLocation = BodyLocation.None;
                     }
 
-                    var expBytes = SerializeItem(expItem, externalData, version);
-                    var convBytes = SerializeItem(convItem, externalData, version);
+                    var expBytes = SerializeItem(expItem, version);
+                    var convBytes = SerializeItem(convItem, version);
 
                     // Restore original values
                     expItem.Position.BodyLocation = origExpBodyLoc;
@@ -407,11 +403,11 @@ public class ConversionBinaryTests
         return $"{pos.Mode}/{pos.StorePage}({pos.InvX},{pos.InvY})";
     }
 
-    private byte[] SerializeItem(Item item, IExternalData externalData, uint version)
+    private byte[] SerializeItem(Item item, uint version)
     {
         var buffer = new byte[2048];
         var writer = new BitWriter(buffer);
-        item.Write(ref writer, externalData, version);
+        item.Write(ref writer, TxtFileExternalData.Default, version);
         return buffer.AsSpan(0, writer.BytesWritten).ToArray();
     }
 

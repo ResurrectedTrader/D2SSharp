@@ -38,15 +38,11 @@ dotnet build
 ### Reading a Character Save
 
 ```csharp
-using D2SSharp.Data;
 using D2SSharp.Model;
 
-// Load game data (uses embedded txt files)
-var gameData = new TxtFileExternalData();
-
-// Read save file
+// Read save file (uses built-in game data)
 byte[] saveBytes = File.ReadAllBytes("MyCharacter.d2s");
-D2Save save = D2Save.Read(saveBytes, gameData);
+D2Save save = D2Save.Read(saveBytes);
 
 // Access character info
 Console.WriteLine($"Character: {save.Character.Preview.Name}");
@@ -69,7 +65,7 @@ save.Stats.GoldInStash = 2500000;
 
 // Write back to file
 byte[] buffer = new byte[save.EstimateSize()];
-int bytesWritten = save.Write(buffer, gameData);
+int bytesWritten = save.Write(buffer);
 File.WriteAllBytes("MyCharacter.d2s", buffer.AsSpan(0, bytesWritten).ToArray());
 ```
 
@@ -77,8 +73,7 @@ File.WriteAllBytes("MyCharacter.d2s", buffer.AsSpan(0, bytesWritten).ToArray());
 
 ```csharp
 byte[] stashBytes = File.ReadAllBytes("SharedStashSoftCoreV2.d2i");
-var reader = new BitReader(stashBytes);
-D2StashSave stash = D2StashSave.Read(ref reader, gameData, saveVersion: 97);
+D2StashSave stash = D2StashSave.Read(stashBytes);
 
 foreach (var tab in stash)
 {
@@ -88,22 +83,25 @@ foreach (var tab in stash)
 
 ## External Data
 
-The library requires game data tables to correctly parse items:
-
-- **TxtFileExternalData**: Loads from D2 .txt data files. Uses embedded data by default for versions 96, 97, and 99.
+The library includes embedded game data tables for versions 96, 97, and 99, which are used automatically. For modded games with custom items/stats, you can provide your own txt files:
 
 ```csharp
-// Use embedded data (default) - supports all standard versions
-var gameData = new TxtFileExternalData();
+using D2SSharp.Data;
 
-// Or load from a directory containing version subdirectories
-// Directory structure should be:
+// Load from a directory containing version subdirectories
+// Directory structure:
 //   MyTxtFiles/
 //     96/
 //       armor.txt, itemstatcost.txt, itemtypes.txt, misc.txt, weapons.txt
 //     99/
 //       armor.txt, itemstatcost.txt, itemtypes.txt, misc.txt, weapons.txt
-var gameData = new TxtFileExternalData(@"C:\path\to\MyTxtFiles");
+var modData = new TxtFileExternalData(@"C:\path\to\MyTxtFiles");
+
+// Or load from a single directory for a specific version
+var modData = new TxtFileExternalData(@"C:\path\to\MyTxtFiles\99", version: 99);
+
+// Then use it for reading/writing
+var save = D2Save.Read(File.ReadAllBytes("modded.d2s"), modData);
 ```
 
 The library selects version data based on exact match with the save file's version. If the required version is not available, an exception is thrown listing the available versions.
@@ -121,15 +119,12 @@ The library selects version data based on exact match with the save file's versi
 The library supports converting saves between D2 LOD (1.14) and D2R formats by specifying a target version when writing:
 
 ```csharp
-// Use embedded data (contains 96, 97 and 99 versions)
-var gameData = new TxtFileExternalData();
-
 // Read a 1.14 save (version 96)
-var save = D2Save.Read(File.ReadAllBytes("old_character.d2s"), gameData);
+var save = D2Save.Read(File.ReadAllBytes("old_character.d2s"));
 
 // Write as D2R format (version 99)
 byte[] buffer = new byte[save.EstimateSize()];
-int written = save.Write(buffer, gameData, targetVersion: 99);
+int written = save.Write(buffer, targetVersion: 99);
 File.WriteAllBytes("new_character.d2s", buffer.AsSpan(0, written).ToArray());
 ```
 
@@ -173,12 +168,7 @@ The library provides limited support for modded save files:
 
 ### Supported
 
-- **Custom item data**: Use `TxtFileExternalData` with a directory containing version subdirectories with mod-specific .txt files:
-  ```csharp
-  // Directory structure: ModData/99/armor.txt, ModData/99/itemstatcost.txt, etc.
-  var modData = new TxtFileExternalData(@"C:\path\to\ModData");
-  var save = D2Save.Read(File.ReadAllBytes("modded_character.d2s"), modData);
-  ```
+- **Custom item data**: See [External Data](#external-data) section for loading mod-specific .txt files
 - **Trailing data**: Any bytes after the standard sections are preserved in `D2Save.TrailingData` and written back during round-trip
 
 ### Not Supported

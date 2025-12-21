@@ -60,8 +60,12 @@ public partial class D2Save
     /// </summary>
     public byte[] TrailingData { get; set; } = [];
 
-    /// <summary>Whether this is an expansion (Lord of Destruction) save.</summary>
-    public bool IsExpansion => Character.Flags.HasFlag(CharacterFlags.Expansion);
+    /// <summary>
+    /// Reads a save file from a byte span using the default external data.
+    /// </summary>
+    /// <param name="data">The save file data.</param>
+    /// <returns>The parsed save file.</returns>
+    public static D2Save Read(ReadOnlySpan<byte> data) => Read(data, TxtFileExternalData.Default);
 
     /// <summary>
     /// Reads a save file from a byte span.
@@ -112,6 +116,14 @@ public partial class D2Save
 
         return save;
     }
+
+    /// <summary>
+    /// Writes a save file to a byte span using the default external data.
+    /// </summary>
+    /// <param name="buffer">The buffer to write to (must be large enough).</param>
+    /// <param name="targetVersion">Optional target version for format conversion. If null, uses current Version.</param>
+    /// <returns>The number of bytes written.</returns>
+    public int Write(Span<byte> buffer, uint? targetVersion = null) => Write(buffer, TxtFileExternalData.Default, targetVersion);
 
     /// <summary>
     /// Writes a save file to a byte span.

@@ -17,19 +17,12 @@ public class IntegrationTests
         _output = output;
     }
 
-    public static IEnumerable<object[]> ExternalDataProviders =>
-    [
-        [new TxtFileExternalData()]
-    ];
-
     /// <summary>
     /// Tests round-trip for known saves with per-section comparison
     /// </summary>
-    [Theory]
-    [MemberData(nameof(ExternalDataProviders))]
-    public void RoundTrip_Known_Saves(IExternalData externalData)
+    [Fact]
+    public void RoundTrip_Known_Saves()
     {
-        _output.WriteLine($"Testing with {externalData.GetType().Name}");
         var data = File.ReadAllBytes(Path.Combine("Resources", "99", "Roka.d2s"));
 
         // === PHASE 1: Parse and track read positions ===
@@ -61,7 +54,7 @@ public class IntegrationTests
         readPositions.Add(("PlayerIntro", reader.BytePosition));
 
         // Stats (variable)
-        var stats = PlayerStats.Read(ref reader, externalData, version);
+        var stats = PlayerStats.Read(ref reader, TxtFileExternalData.Default, version);
         readPositions.Add(("Stats", reader.BytePosition));
 
         // Skills (variable)
@@ -69,11 +62,11 @@ public class IntegrationTests
         readPositions.Add(("Skills", reader.BytePosition));
 
         // Items (variable)
-        var items = ItemsSection.Read(ref reader, externalData, version);
+        var items = ItemsSection.Read(ref reader, TxtFileExternalData.Default, version);
         readPositions.Add(("Items", reader.BytePosition));
 
         // Corpses (variable)
-        var corpses = CorpseSection.Read(ref reader, externalData, version);
+        var corpses = CorpseSection.Read(ref reader, TxtFileExternalData.Default, version);
         readPositions.Add(("Corpses", reader.BytePosition));
 
         // Expansion sections
@@ -81,10 +74,10 @@ public class IntegrationTests
         IronGolemSection? ironGolem = null;
         if (character.Flags.HasFlag(CharacterFlags.Expansion))
         {
-            mercItems = MercItemsSection.Read(ref reader, externalData, character.MercData.HasMerc, version);
+            mercItems = MercItemsSection.Read(ref reader, TxtFileExternalData.Default, character.MercData.HasMerc, version);
             readPositions.Add(("MercItems", reader.BytePosition));
 
-            ironGolem = IronGolemSection.Read(ref reader, externalData, version);
+            ironGolem = IronGolemSection.Read(ref reader, TxtFileExternalData.Default, version);
             readPositions.Add(("IronGolem", reader.BytePosition));
         }
 
@@ -127,7 +120,7 @@ public class IntegrationTests
         writePositions.Add(("PlayerIntro", writer.BytesWritten));
 
         // Stats
-        stats.Write(ref writer, externalData, version);
+        stats.Write(ref writer, TxtFileExternalData.Default, version);
         writePositions.Add(("Stats", writer.BytesWritten));
 
         // Skills
@@ -135,20 +128,20 @@ public class IntegrationTests
         writePositions.Add(("Skills", writer.BytesWritten));
 
         // Items
-        items.Write(ref writer, externalData, version);
+        items.Write(ref writer, TxtFileExternalData.Default, version);
         writePositions.Add(("Items", writer.BytesWritten));
 
         // Corpses
-        corpses.Write(ref writer, externalData, version);
+        corpses.Write(ref writer, TxtFileExternalData.Default, version);
         writePositions.Add(("Corpses", writer.BytesWritten));
 
         // Expansion sections
         if (character.Flags.HasFlag(CharacterFlags.Expansion))
         {
-            (mercItems ?? new MercItemsSection()).Write(ref writer, externalData, character.MercData.HasMerc, version);
+            (mercItems ?? new MercItemsSection()).Write(ref writer, TxtFileExternalData.Default, character.MercData.HasMerc, version);
             writePositions.Add(("MercItems", writer.BytesWritten));
 
-            (ironGolem ?? new IronGolemSection()).Write(ref writer, externalData, version);
+            (ironGolem ?? new IronGolemSection()).Write(ref writer, TxtFileExternalData.Default, version);
             writePositions.Add(("IronGolem", writer.BytesWritten));
         }
 
@@ -241,7 +234,7 @@ public class IntegrationTests
         _output.WriteLine("");
         _output.WriteLine($"=== TOTAL: expected {data.Length} bytes, wrote {bytesWritten} bytes ===");
 
-        var save = D2Save.Read(data, externalData);
+        var save = D2Save.Read(data);
         _output.WriteLine($"Character: {save.Character.Preview.Name}, Level: {save.Character.Level}, Class: {save.Character.Class}, Version: {save.Version}");
         _output.WriteLine($"Items: {save.Items.Count}");
 
@@ -255,21 +248,19 @@ public class IntegrationTests
         return string.Join(" ", bytes.ToArray().Select(b => b.ToString("X2")));
     }
 
-    [Theory]
-    [MemberData(nameof(ExternalDataProviders))]
-    public void RoundTrip_Stash_Saves(IExternalData externalData)
+    [Fact]
+    public void RoundTrip_Stash_Saves()
     {
-        _output.WriteLine($"Testing with {externalData.GetType().Name}");
         var data = File.ReadAllBytes(Path.Combine("Resources", "99", "SharedStashSoftCoreV2.d2i"));
 
         // Read stash
-        var stash = D2StashSave.Read(data, externalData);
+        var stash = D2StashSave.Read(data);
         Assert.NotEmpty(stash);
 
         // Write stash back
         var buffer = new byte[data.Length * 2];
         var writer = new BitWriter(buffer);
-        stash.Write(ref writer, externalData);
+        stash.Write(ref writer);
         int written = writer.BytesWritten;
 
         // Compare
@@ -290,15 +281,13 @@ public class IntegrationTests
     /// <summary>
     /// Tests round-trip via JSON serialization
     /// </summary>
-    [Theory]
-    [MemberData(nameof(ExternalDataProviders))]
-    public void RoundTrip_Json_Serialization(IExternalData externalData)
+    [Fact]
+    public void RoundTrip_Json_Serialization()
     {
-        _output.WriteLine($"Testing with {externalData.GetType().Name}");
         var data = File.ReadAllBytes(Path.Combine("Resources", "99", "Roka.d2s"));
 
         // Read save file
-        var save = D2Save.Read(data, externalData);
+        var save = D2Save.Read(data);
 
         // Serialize to JSON
         var jsonOptions = new JsonSerializerOptions
@@ -315,7 +304,7 @@ public class IntegrationTests
 
         // Write back to bytes
         var buffer = new byte[data.Length * 2];
-        int written = restored.Write(buffer, externalData);
+        int written = restored.Write(buffer);
 
         // Compare
         _output.WriteLine($"Original: {data.Length} bytes, Written: {written} bytes");
@@ -358,8 +347,6 @@ public class IntegrationTests
     public void RoundTrip_96_Save()
     {
         var fileName = "Soska.d2s";
-        // Use embedded data (handles version 96)
-        var externalData = new TxtFileExternalData();
         _output.WriteLine($"Testing: {fileName}");
 
         var filePath = Path.Combine("Resources", "96", fileName);
@@ -367,13 +354,13 @@ public class IntegrationTests
         _output.WriteLine($"Loaded save: {data.Length} bytes");
 
         // Read save file
-        var save = D2Save.Read(data, externalData);
+        var save = D2Save.Read(data);
         _output.WriteLine($"Character: {save.Character.Name}, Level: {save.Character.Level}, Class: {save.Character.Class}, Version: {save.Version}");
         _output.WriteLine($"Items: {save.Items.Count}");
 
         // Write back to bytes
         var buffer = new byte[data.Length * 2];
-        int written = save.Write(buffer, externalData);
+        int written = save.Write(buffer);
 
         // Compare
         _output.WriteLine($"Original: {data.Length} bytes, Written: {written} bytes");

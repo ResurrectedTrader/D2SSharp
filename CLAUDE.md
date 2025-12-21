@@ -36,19 +36,30 @@ dotnet test --logger "console;verbosity=detailed"
 
 ### External Data System
 
-The library requires game data tables to parse items correctly:
+The library uses embedded game data tables to parse items. For standard saves, no explicit external data is needed:
 
-- **IExternalData** (`Data/IExternalData.cs`): Interface for providing stat and item type information.
-- **TxtFileExternalData**: Loads from D2 .txt data files. Supports multiple versions with exact version matching.
-
-**Multi-version support:**
 ```csharp
-// Uses embedded data for versions 96, 97, and 99
-var gameData = new TxtFileExternalData();
-
-// Or load from directory with version subdirectories (e.g., MyData/96/, MyData/99/)
-var gameData = new TxtFileExternalData(@"C:\path\to\MyData");
+// Read/write using built-in embedded data (versions 96, 97, 99)
+var save = D2Save.Read(bytes);
+int written = save.Write(buffer);
 ```
+
+For modded games with custom items/stats:
+
+```csharp
+// Load from directory with version subdirectories (e.g., MyData/96/, MyData/99/)
+var modData = new TxtFileExternalData(@"C:\path\to\MyData");
+
+// Or load from a single directory for a specific version
+var modData = new TxtFileExternalData(@"C:\path\to\MyData\99", version: 99);
+
+// Use for reading/writing modded saves
+var save = D2Save.Read(bytes, modData);
+int written = save.Write(buffer, modData);
+```
+
+- **TxtFileExternalData.Default**: Shared default instance with embedded data for versions 96, 97, 99
+- **IExternalData** (`Data/IExternalData.cs`): Interface for providing stat and item type information
 
 The external data provides:
 - `StatInfo`: Bit widths, save offsets, and value shifts for each stat ID
@@ -79,7 +90,7 @@ When writing: `raw_value = (semantic_value >> ValShift) + SaveAdd`
 
 ## Version Conversion
 
-The library supports converting between 1.14 (version 96) and D2R (version 97+) formats via `D2Save.Write(buffer, externalData, targetVersion)`.
+The library supports converting between 1.14 (version 96) and D2R (version 97+) formats via `D2Save.Write(buffer, targetVersion)`.
 
 Key conversion logic in `D2Save.PrepareForVersion()`:
 

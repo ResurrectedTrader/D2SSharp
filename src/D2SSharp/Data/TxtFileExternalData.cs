@@ -20,6 +20,12 @@ public class TxtFileExternalData : IExternalData
         (99, "_99.", ["armor.txt", "itemstatcost.txt", "itemtypes.txt", "misc.txt", "weapons.txt"]),
     ];
 
+    /// <summary>
+    /// Default instance using embedded txt files for all supported versions.
+    /// This instance is lazily initialized and shared across all callers.
+    /// </summary>
+    public static TxtFileExternalData Default => field ??= new TxtFileExternalData();
+
     private readonly Dictionary<uint, VersionData> _versionData = new();
 
     /// <summary>
@@ -63,6 +69,25 @@ public class TxtFileExternalData : IExternalData
 
         if (_versionData.Count == 0)
             throw new InvalidOperationException($"No version subdirectories found in: {directory}. Expected subdirectories named with version numbers (e.g., 96, 97, 99).");
+    }
+
+    /// <summary>
+    /// Creates a new instance loading txt files from the specified directory for a specific version.
+    /// The directory should directly contain the txt files (itemtypes.txt, itemstatcost.txt, etc.),
+    /// not version subdirectories.
+    /// </summary>
+    /// <param name="directory">Path to the directory containing txt files.</param>
+    /// <param name="version">The save version these txt files correspond to.</param>
+    public TxtFileExternalData(string directory, uint version)
+    {
+        if (string.IsNullOrWhiteSpace(directory))
+            throw new ArgumentException("Directory path cannot be null or empty.", nameof(directory));
+
+        if (!Directory.Exists(directory))
+            throw new DirectoryNotFoundException($"Directory not found: {directory}");
+
+        var data = LoadVersionDataFromDirectory(directory);
+        _versionData[version] = data;
     }
 
     private VersionData LoadVersionDataFromEmbedded(string resourcePrefix, string[] fileNames)

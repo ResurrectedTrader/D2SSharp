@@ -14,7 +14,7 @@ public partial class D2StashSave : List<D2StashTab>
     /// <param name="reader">The bit reader.</param>
     /// <param name="externalData">External game data for parsing items.</param>
     /// <returns>The parsed stash save containing all tabs.</returns>
-    public static D2StashSave Read(ref BitReader reader, IExternalData externalData)
+    private static D2StashSave Read(ref BitReader reader, IExternalData externalData)
     {
         var save = new D2StashSave();
 
@@ -27,6 +27,13 @@ public partial class D2StashSave : List<D2StashTab>
     }
 
     /// <summary>
+    /// Reads all stash tabs from a byte span using the default external data.
+    /// </summary>
+    /// <param name="data">The stash file data.</param>
+    /// <returns>The parsed stash save containing all tabs.</returns>
+    public static D2StashSave Read(ReadOnlySpan<byte> data) => Read(data, TxtFileExternalData.Default);
+
+    /// <summary>
     /// Reads all stash tabs from a byte span.
     /// </summary>
     /// <param name="data">The stash file data.</param>
@@ -37,6 +44,13 @@ public partial class D2StashSave : List<D2StashTab>
         var reader = new BitReader(data);
         return Read(ref reader, externalData);
     }
+
+    /// <summary>
+    /// Writes all stash tabs to a BitWriter using the default external data.
+    /// </summary>
+    /// <param name="writer">The bit writer.</param>
+    /// <param name="targetVersion">Optional target version for format conversion. If null, uses current Version.</param>
+    public void Write(ref BitWriter writer, uint? targetVersion = null) => Write(ref writer, TxtFileExternalData.Default, targetVersion);
 
     /// <summary>
     /// Writes all stash tabs to a BitWriter.

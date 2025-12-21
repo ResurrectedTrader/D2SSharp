@@ -30,12 +30,12 @@ public class ConversionBinaryTests
         var externalData = new TxtFileExternalData();
 
         // Load old save (version 96)
-        var oldData = File.ReadAllBytes(@"Resources\96\Soska.d2s");
+        var oldData = File.ReadAllBytes(Path.Combine("Resources", "96", "Soska.d2s"));
         _output.WriteLine($"=== CONVERTING 1.14 -> D2R (Binary) ===");
         _output.WriteLine($"Source (1.14): {oldData.Length} bytes");
 
         // Load expected new format save
-        var expectedData = File.ReadAllBytes(@"Resources\99\Soska.d2s");
+        var expectedData = File.ReadAllBytes(Path.Combine("Resources", "99", "Soska.d2s"));
         _output.WriteLine($"Expected (D2R): {expectedData.Length} bytes");
 
         // Parse source save
@@ -82,12 +82,12 @@ public class ConversionBinaryTests
         var externalData = new TxtFileExternalData();
 
         // Load new D2R save
-        var newData = File.ReadAllBytes(@"Resources\99\Soska.d2s");
+        var newData = File.ReadAllBytes(Path.Combine("Resources", "99", "Soska.d2s"));
         _output.WriteLine($"=== CONVERTING D2R -> 1.14 (Binary) ===");
         _output.WriteLine($"Source (D2R): {newData.Length} bytes");
 
         // Load expected old format save (version 96)
-        var expectedData = File.ReadAllBytes(@"Resources\96\Soska.d2s");
+        var expectedData = File.ReadAllBytes(Path.Combine("Resources", "96", "Soska.d2s"));
         _output.WriteLine($"Expected (1.14): {expectedData.Length} bytes");
 
         // Parse source save

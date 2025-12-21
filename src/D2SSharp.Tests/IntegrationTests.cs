@@ -30,7 +30,7 @@ public class IntegrationTests
     public void RoundTrip_Known_Saves(IExternalData externalData)
     {
         _output.WriteLine($"Testing with {externalData.GetType().Name}");
-        var data = File.ReadAllBytes(@"Resources\99\Roka.d2s");
+        var data = File.ReadAllBytes(Path.Combine("Resources", "99", "Roka.d2s"));
 
         // === PHASE 1: Parse and track read positions ===
         var readPositions = new List<(string Name, int ByteOffset)>();
@@ -260,7 +260,7 @@ public class IntegrationTests
     public void RoundTrip_Stash_Saves(IExternalData externalData)
     {
         _output.WriteLine($"Testing with {externalData.GetType().Name}");
-        var data = File.ReadAllBytes(@"Resources\99\SharedStashSoftCoreV2.d2i");
+        var data = File.ReadAllBytes(Path.Combine("Resources", "99", "SharedStashSoftCoreV2.d2i"));
 
         // Read stash
         var stash = D2StashSave.Read(data, externalData, saveVersion: 99);
@@ -283,7 +283,7 @@ public class IntegrationTests
     [Fact]
     public void Verify_Checksum()
     {
-        var data = File.ReadAllBytes(@"Resources\99\Roka.d2s");
+        var data = File.ReadAllBytes(Path.Combine("Resources", "99", "Roka.d2s"));
         Assert.True(D2Save.VerifyChecksum(data));
     }
 
@@ -295,7 +295,7 @@ public class IntegrationTests
     public void RoundTrip_Json_Serialization(IExternalData externalData)
     {
         _output.WriteLine($"Testing with {externalData.GetType().Name}");
-        var data = File.ReadAllBytes(@"Resources\99\Roka.d2s");
+        var data = File.ReadAllBytes(Path.Combine("Resources", "99", "Roka.d2s"));
 
         // Read save file
         var save = D2Save.Read(data, externalData);
@@ -330,10 +330,10 @@ public class IntegrationTests
     public void RoundTrip_Modded_Save()
     {
         // Load external data from modded txt files (contains version subdirectory 99)
-        var externalData = new TxtFileExternalData(@"Resources\Modded\Txt");
+        var externalData = new TxtFileExternalData(Path.Combine("Resources", "Modded", "Txt"));
         _output.WriteLine("Loaded modded TxtFileExternalData");
 
-        var data = File.ReadAllBytes(@"Resources\Modded\Watcher.d2s");
+        var data = File.ReadAllBytes(Path.Combine("Resources", "Modded", "Watcher.d2s"));
         _output.WriteLine($"Loaded modded save: {data.Length} bytes");
 
         // Read save file
@@ -362,7 +362,7 @@ public class IntegrationTests
         var externalData = new TxtFileExternalData();
         _output.WriteLine($"Testing: {fileName}");
 
-        var filePath = Path.Combine(@"Resources\96", fileName);
+        var filePath = Path.Combine("Resources", "96", fileName);
         var data = File.ReadAllBytes(filePath);
         _output.WriteLine($"Loaded save: {data.Length} bytes");
 

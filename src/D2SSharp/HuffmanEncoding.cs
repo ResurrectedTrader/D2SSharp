@@ -53,6 +53,9 @@ public static class HuffmanEncoding
     // Lookup table for encoding: indexed by character, returns (bits in LSB order, length)
     private static readonly (uint Bits, int Length)[] EncodeLookup;
 
+    // Lookup tables for decoding: indexed by code length, maps MSB-first code to symbol
+    private static readonly Dictionary<uint, char>[] DecodeLookup;
+
     // Maximum code length in the table
     private const int MaxCodeLength = 9;
 
@@ -60,10 +63,17 @@ public static class HuffmanEncoding
     {
         // Build encode lookup table (supports ASCII characters up to 127)
         EncodeLookup = new (uint Bits, int Length)[128];
+        DecodeLookup = new Dictionary<uint, char>[MaxCodeLength + 1];
+        for (int i = 0; i <= MaxCodeLength; i++)
+        {
+            DecodeLookup[i] = new Dictionary<uint, char>();
+        }
+
         foreach (var (symbol, bits, length) in Table)
         {
             // Reverse bits from MSB-first to LSB-first for writing
             EncodeLookup[symbol] = (ReverseBits(bits, length), length);
+            DecodeLookup[length][bits] = symbol;
         }
     }
 
@@ -124,18 +134,11 @@ public static class HuffmanEncoding
                 code = (code << 1) | bit;
                 length++;
 
-                // Check if this code matches any entry
-                foreach (var (symbol, bits, len) in Table)
+                if (DecodeLookup[length].TryGetValue(code, out var symbol))
                 {
-                    if (len == length && bits == code)
-                    {
-                        decoded = symbol;
-                        break;
-                    }
-                }
-
-                if (decoded.HasValue)
+                    decoded = symbol;
                     break;
+                }
             }
 
             if (!decoded.HasValue)

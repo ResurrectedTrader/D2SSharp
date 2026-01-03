@@ -788,6 +788,11 @@ public partial class Item
     {
         // Build a set of paired follower stats so we don't write them individually
         var writtenStats = new HashSet<StatId>();
+        var statMap = new Dictionary<StatId, Stat>(stats.Count);
+        foreach (var stat in stats)
+        {
+            statMap[stat.Id] = stat;
+        }
 
         foreach (var stat in stats)
         {
@@ -826,7 +831,7 @@ public partial class Item
             var pairedStatIds = stat.Id.GetPairedStats();
             foreach (StatId pairedStatId in pairedStatIds)
             {
-                var pairedStat = stats.Single(s => s.Id == pairedStatId);
+                statMap.TryGetValue(pairedStatId, out var pairedStat);
                 var pairedInfo = externalData.GetStatInfo(pairedStatId, saveVersion);
 
                 writtenStats.Add(pairedStatId);

@@ -148,7 +148,8 @@ public class TxtFileExternalData : IExternalData
             ItemStatCost = itemStatCost,
             ItemTypes = itemTypes,
             Items = items,
-            ItemCodeToIndex = BuildItemCodeIndex(items)
+            ItemCodeToIndex = BuildItemCodeIndex(items),
+            TypeDescendants = BuildTypeDescendants(itemTypes)
         };
     }
 
@@ -507,54 +508,86 @@ public class TxtFileExternalData : IExternalData
             hasVariableGfx = data.ItemTypes[typeIndex].VarInvGfx > 0;
         }
 
+        uint typeCode = typeIndex < data.ItemTypes.Length ? data.ItemTypes[typeIndex].Code : 0;
+
         return new ItemTypeInfo(
             CompactSave: item.CompactSave != 0,
             HasVariableGfx: hasVariableGfx,
-            IsArmor: IsTypeOrDescendant(data.ItemTypes, typeIndex, ItemTypeCodes.Armor),
-            IsWeapon: IsTypeOrDescendant(data.ItemTypes, typeIndex, ItemTypeCodes.Weapon),
-            IsGold: IsTypeOrDescendant(data.ItemTypes, typeIndex, ItemTypeCodes.Gold),
+            IsArmor: data.IsDescendant(ItemTypeCodes.Armor, typeCode),
+            IsWeapon: data.IsDescendant(ItemTypeCodes.Weapon, typeCode),
+            IsGold: data.IsDescendant(ItemTypeCodes.Gold, typeCode),
             IsStackable: item.Stackable != 0,
-            IsCharm: IsTypeOrDescendant(data.ItemTypes, typeIndex, ItemTypeCodes.Charm),
-            IsBodyPart: IsTypeOrDescendant(data.ItemTypes, typeIndex, ItemTypeCodes.BodyPart),
-            IsPlayerBodyPart: IsTypeOrDescendant(data.ItemTypes, typeIndex, ItemTypeCodes.PlayerBodyPart),
-            IsScrollOrBook: IsTypeOrDescendant(data.ItemTypes, typeIndex, ItemTypeCodes.Scroll) ||
-                            IsTypeOrDescendant(data.ItemTypes, typeIndex, ItemTypeCodes.Book),
+            IsCharm: data.IsDescendant(ItemTypeCodes.Charm, typeCode),
+            IsBodyPart: data.IsDescendant(ItemTypeCodes.BodyPart, typeCode),
+            IsPlayerBodyPart: data.IsDescendant(ItemTypeCodes.PlayerBodyPart, typeCode),
+            IsScrollOrBook: data.IsDescendant(ItemTypeCodes.Scroll, typeCode) ||
+                            data.IsDescendant(ItemTypeCodes.Book, typeCode),
             IsQuest: item.Quest != 0,
             QuestDiffCheck: item.QuestDiffCheck != 0
         );
     }
 
-    /// <summary>
-    /// Checks if the given type index is or descends from the target type code.
-    /// Traverses the equiv1/equiv2 parent chain.
-    /// </summary>
-    private static bool IsTypeOrDescendant(ItemTypeEntry[] itemTypes, int typeIndex, uint targetTypeCode)
+    private static Dictionary<uint, HashSet<uint>> BuildTypeDescendants(ItemTypeEntry[] itemTypes)
     {
-        // Use a visited set to prevent infinite loops
-        var visited = new HashSet<int>();
-        var stack = new Stack<int>();
-        stack.Push(typeIndex);
-
-        while (stack.Count > 0)
+        var children = new List<int>[itemTypes.Length];
+        for (int i = 0; i < itemTypes.Length; i++)
         {
-            var current = stack.Pop();
-            if (current < 0 || current >= itemTypes.Length || !visited.Add(current))
-                continue;
-
-            ref readonly var itemType = ref itemTypes[current];
-
-            // Check if this type matches the target
-            if (itemType.Code == targetTypeCode)
-                return true;
-
-            // Add parent types to check
-            if (itemType.Equiv1 != 0 && itemType.Equiv1 != 0xFFFF)
-                stack.Push(itemType.Equiv1);
-            if (itemType.Equiv2 != 0 && itemType.Equiv2 != 0xFFFF)
-                stack.Push(itemType.Equiv2);
+            children[i] = [];
         }
 
-        return false;
+        for (int i = 0; i < itemTypes.Length; i++)
+        {
+            ref readonly var itemType = ref itemTypes[i];
+            if (itemType.Equiv1 != 0 && itemType.Equiv1 != 0xFFFF)
+                children[itemType.Equiv1].Add(i);
+            if (itemType.Equiv2 != 0 && itemType.Equiv2 != 0xFFFF)
+                children[itemType.Equiv2].Add(i);
+        }
+
+        var descendantsByIndex = new HashSet<uint>[itemTypes.Length];
+
+        HashSet<uint> ComputeDescendants(int index)
+        {
+            var cached = descendantsByIndex[index];
+            if (cached != null)
+                return cached;
+
+            var set = new HashSet<uint>();
+            uint code = itemTypes[index].Code;
+            if (code != 0)
+                set.Add(code);
+
+            foreach (int child in children[index])
+            {
+                uint childCode = itemTypes[child].Code;
+                if (childCode != 0)
+                    set.Add(childCode);
+                set.UnionWith(ComputeDescendants(child));
+            }
+
+            descendantsByIndex[index] = set;
+            return set;
+        }
+
+        var result = new Dictionary<uint, HashSet<uint>>();
+        for (int i = 0; i < itemTypes.Length; i++)
+        {
+            uint code = itemTypes[i].Code;
+            if (code == 0)
+                continue;
+
+            var set = ComputeDescendants(i);
+            if (!result.TryGetValue(code, out var existing))
+            {
+                result[code] = set;
+            }
+            else
+            {
+                existing.UnionWith(set);
+            }
+        }
+
+        return result;
     }
 
     // Internal data structures
@@ -564,6 +597,14 @@ public class TxtFileExternalData : IExternalData
         public required ItemTypeEntry[] ItemTypes { get; init; }
         public required ItemEntry[] Items { get; init; }
         public required Dictionary<uint, int> ItemCodeToIndex { get; init; }
+        public required Dictionary<uint, HashSet<uint>> TypeDescendants { get; init; }
+
+        public bool IsDescendant(uint targetTypeCode, uint typeCode)
+        {
+            return typeCode != 0 &&
+                   TypeDescendants.TryGetValue(targetTypeCode, out var set) &&
+                   set.Contains(typeCode);
+        }
     }
 
     private struct ItemStatCostEntry

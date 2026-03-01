@@ -37,8 +37,8 @@ public class IntegrationTests
         uint checksum = reader.ReadUInt32();
         readPositions.Add(("Header", reader.BytePosition));
 
-        // Character (319 bytes)
-        var character = Character.Read(ref reader);
+        // Character (319 bytes for v<=103, 387 bytes for v>=104)
+        var character = Character.Read(ref reader, version);
         readPositions.Add(("Character", reader.BytePosition));
 
         // Quests (298 bytes)
@@ -104,7 +104,7 @@ public class IntegrationTests
         writePositions.Add(("Header", writer.BytesWritten));
 
         // Character
-        character.Write(ref writer);
+        character.Write(ref writer, version);
         writePositions.Add(("Character", writer.BytesWritten));
 
         // Quests
@@ -366,5 +366,223 @@ public class IntegrationTests
         _output.WriteLine($"Original: {data.Length} bytes, Written: {written} bytes");
         Assert.Equal(data.Length, written);
         Assert.True(buffer.AsSpan(0, written).SequenceEqual(data), $"Version 96 save '{fileName}' round-trip produced different bytes");
+    }
+
+    /// <summary>
+    /// Tests round-trip for version 105 save files.
+    /// </summary>
+    [Theory]
+    [InlineData("Roka.d2s")]
+    [InlineData("Soska.d2s")]
+    [InlineData("ChaosSC.d2s")]
+    public void RoundTrip_105_Save(string fileName)
+    {
+        var filePath = Path.Combine("Resources", "105", fileName);
+        var data = File.ReadAllBytes(filePath);
+
+        // Read save file
+        var save = D2Save.Read(data);
+        _output.WriteLine($"Character: {save.Character.Preview.Name}, Level: {save.Character.Level}, Class: {save.Character.Class}, Version: {save.Version}");
+        _output.WriteLine($"Items: {save.Items.Count}");
+
+        // Verify v105-specific fields
+        Assert.Equal(105u, save.Version);
+        Assert.False(string.IsNullOrEmpty(save.Character.Preview.Name), "v105 name should be in Preview");
+
+        // Write back and verify byte-exact round-trip
+        var buffer = new byte[data.Length * 2];
+        int written = save.Write(buffer);
+
+        _output.WriteLine($"Original: {data.Length} bytes, Written: {written} bytes");
+        Assert.Equal(data.Length, written);
+        Assert.True(buffer.AsSpan(0, written).SequenceEqual(data), $"Version 105 save '{fileName}' round-trip produced different bytes");
+    }
+
+    /// <summary>
+    /// Tests that ChaosSC.d2s (Warlock class) has a populated DemonSection.
+    /// </summary>
+    [Fact]
+    public void V105_DemonSection_ChaosSC()
+    {
+        var data = File.ReadAllBytes(Path.Combine("Resources", "105", "ChaosSC.d2s"));
+        var save = D2Save.Read(data);
+
+        Assert.Equal(Enums.GameMode.ReignOfTheWarlock, save.Character.Preview.GameMode);
+        Assert.Equal(Enums.CharacterClass.Warlock, save.Character.Class);
+        Assert.NotNull(save.Demon);
+        Assert.True(save.Demon.HasDemon);
+        Assert.NotNull(save.Demon.DemonData);
+        Assert.True(save.Demon.DemonData.Stats.Count > 0, "Demon should have stats");
+
+        _output.WriteLine($"DemonType: {save.Demon.DemonData.DemonType}");
+        _output.WriteLine($"ClassId: {save.Demon.DemonData.ClassId}");
+        _output.WriteLine($"Stats: {save.Demon.DemonData.Stats.Count}");
+    }
+
+    /// <summary>
+    /// Tests round-trip for version 105 shared stash file.
+    /// </summary>
+    [Fact]
+    public void RoundTrip_105_Stash()
+    {
+        var data = File.ReadAllBytes(Path.Combine("Resources", "105", "SharedStashSoftCoreV2.d2i"));
+        _output.WriteLine($"Loaded stash: {data.Length} bytes");
+
+        // Read stash
+        var stash = D2StashSave.Read(data);
+        Assert.NotEmpty(stash);
+        _output.WriteLine($"Tabs: {stash.Count}");
+        for (int t = 0; t < stash.Count; t++)
+        {
+            var tab = stash[t];
+            _output.WriteLine($"  Tab[{t}]: ItemFormat={tab.ItemFormat} StashFormat={tab.StashFormat} items={tab.Items.Count}");
+            foreach (var item in tab.Items)
+                _output.WriteLine($"    {item.ItemCodeString} quality={item.Quality} flags=0x{(uint)item.Flags:X8}");
+        }
+
+        // Write stash back
+        var buffer = new byte[data.Length * 2];
+        var writer = new BitWriter(buffer);
+        stash.Write(ref writer);
+        int written = writer.BytesWritten;
+
+        // Compare
+        _output.WriteLine($"Original: {data.Length} bytes, Written: {written} bytes");
+        Assert.Equal(data.Length, written);
+        Assert.True(buffer.AsSpan(0, written).SequenceEqual(data), "v105 stash round-trip produced different bytes");
+    }
+
+    /// <summary>
+    /// Tests converting v99 save to v105 and back.
+    /// </summary>
+    [Fact]
+    public void Convert_99_To_105_RoundTrip()
+    {
+        var data = File.ReadAllBytes(Path.Combine("Resources", "99", "Roka.d2s"));
+        var original = D2Save.Read(data);
+        var originalName = original.Character.Preview.Name;
+
+        _output.WriteLine($"Original: v{original.Version}, Name: {originalName}");
+
+        // Convert to v105
+        var buffer105 = new byte[data.Length * 2];
+        int written105 = original.Write(buffer105, targetVersion: 105);
+        _output.WriteLine($"Converted to v105: {written105} bytes");
+
+        // Read back the v105 save
+        var save105 = D2Save.Read(buffer105.AsSpan(0, written105));
+        Assert.Equal(105u, save105.Version);
+        Assert.Equal(originalName, save105.Character.Preview.Name);
+
+        _output.WriteLine($"v105: Name={save105.Character.Preview.Name}, Level={save105.Character.Level}, Class={save105.Character.Class}");
+
+        // Convert back to v99
+        var buffer99 = new byte[written105 * 2];
+        int written99 = save105.Write(buffer99, targetVersion: 99);
+        _output.WriteLine($"Converted back to v99: {written99} bytes");
+
+        // Read back and verify fields preserved
+        var restored = D2Save.Read(buffer99.AsSpan(0, written99));
+        Assert.Equal(99u, restored.Version);
+        Assert.Equal(originalName, restored.Character.Preview.Name);
+        Assert.Equal(save105.Character.Level, restored.Character.Level);
+        Assert.Equal(save105.Character.Class, restored.Character.Class);
+    }
+
+    /// <summary>
+    /// Tests round-trip for the modern v105 shared stash file with chronicle and advanced stash tabs.
+    /// </summary>
+    [Fact]
+    public void RoundTrip_105_ModernStash()
+    {
+        var data = File.ReadAllBytes(Path.Combine("Resources", "105", "ModernSharedStashSoftCoreV2.d2i"));
+        _output.WriteLine($"Loaded modern stash: {data.Length} bytes");
+
+        // Read stash
+        var stash = D2StashSave.Read(data);
+        Assert.Equal(11, stash.Count);
+
+        for (int t = 0; t < stash.Count; t++)
+        {
+            var tab = stash[t];
+            _output.WriteLine($"  Tab[{t}]: ItemFormat={tab.ItemFormat} StashFormat={tab.StashFormat} TabType={tab.TabType} items={tab.Items.Count}");
+        }
+
+        // Verify tab types
+        Assert.Equal(StashTabType.Normal, stash[0].TabType);
+        Assert.Equal(StashTabType.AdvancedStash, stash[9].TabType);
+        Assert.Equal(StashTabType.Chronicle, stash[10].TabType);
+
+        // Verify chronicle tab
+        var chronicle = stash[10].Chronicle;
+        Assert.NotNull(chronicle);
+        Assert.Equal(ChronicleSection.Magic, 0xC0EAEDC0u);
+        Assert.Equal(1, chronicle.Version);
+        Assert.Empty(chronicle.SetEntries);
+        Assert.Empty(chronicle.UniqueEntries);
+        Assert.Empty(chronicle.RunewordEntries);
+
+        // Verify trailing data is preserved (64 bytes of stale buffer from writer bug)
+        Assert.Equal(64, chronicle.TrailingData.Length);
+
+        // Write stash back
+        var buffer = new byte[data.Length * 2];
+        var writer = new BitWriter(buffer);
+        stash.Write(ref writer);
+        int written = writer.BytesWritten;
+
+        // Compare
+        _output.WriteLine($"Original: {data.Length} bytes, Written: {written} bytes");
+        Assert.Equal(data.Length, written);
+        Assert.True(buffer.AsSpan(0, written).SequenceEqual(data), "Modern v105 stash round-trip produced different bytes");
+    }
+
+    /// <summary>
+    /// Tests converting stash tabs between v99 and v105 formats.
+    /// </summary>
+    [Fact]
+    public void Convert_Stash_99_To_105_RoundTrip()
+    {
+        var data = File.ReadAllBytes(Path.Combine("Resources", "99", "SharedStashSoftCoreV2.d2i"));
+        var original = D2StashSave.Read(data);
+
+        _output.WriteLine($"Original: {original.Count} tabs");
+
+        // Convert to v105
+        var buffer105 = new byte[data.Length * 2];
+        var writer105 = new BitWriter(buffer105);
+        original.Write(ref writer105, targetVersion: 105);
+        int written105 = writer105.BytesWritten;
+
+        _output.WriteLine($"Converted to v105: {written105} bytes");
+
+        // Read back the v105 stash
+        var stash105 = D2StashSave.Read(buffer105.AsSpan(0, written105));
+        Assert.Equal(original.Count, stash105.Count);
+
+        // Verify all tabs have v105 format and StashFormat 2
+        foreach (var tab in stash105)
+        {
+            Assert.Equal(105u, tab.ItemFormat);
+            Assert.Equal(2u, tab.StashFormat);
+        }
+
+        // Convert back to v99
+        var buffer99 = new byte[written105 * 2];
+        var writer99 = new BitWriter(buffer99);
+        stash105.Write(ref writer99, targetVersion: 99);
+        int written99 = writer99.BytesWritten;
+
+        _output.WriteLine($"Converted back to v99: {written99} bytes");
+
+        // Read back and verify item counts and StashFormat preserved
+        var restored = D2StashSave.Read(buffer99.AsSpan(0, written99));
+        Assert.Equal(original.Count, restored.Count);
+
+        for (int i = 0; i < original.Count; i++)
+        {
+            Assert.Equal(original[i].Items.Count, restored[i].Items.Count);
+            Assert.Equal(1u, restored[i].StashFormat);
+        }
     }
 }

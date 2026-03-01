@@ -24,7 +24,7 @@ public partial class D2Save
     /// <summary>File checksum (updated on write).</summary>
     public uint Checksum { get; set; }
 
-    /// <summary>Character section (319 bytes).</summary>
+    /// <summary>Character section.</summary>
     public Character Character { get; set; } = new();
 
     /// <summary>Quest data section (298 bytes).</summary>
@@ -53,6 +53,9 @@ public partial class D2Save
 
     /// <summary>Iron golem section (expansion only).</summary>
     public IronGolemSection? IronGolem { get; set; }
+
+    /// <summary>Demon section (v>=103, optional).</summary>
+    public DemonSection? Demon { get; set; }
 
     /// <summary>
     /// Trailing data after all known sections (mod-specific extensions).
@@ -87,8 +90,8 @@ public partial class D2Save
         save.FileSize = reader.ReadUInt32();
         save.Checksum = reader.ReadUInt32();
 
-        // Read fixed sections
-        save.Character = Character.Read(ref reader);
+        // Read fixed sections (pass version for format selection)
+        save.Character = Character.Read(ref reader, save.Version);
         save.Quests = QuestSection.Read(ref reader);
         save.Waypoints = WaypointSection.Read(ref reader);
         save.PlayerIntro = PlayerIntroSection.Read(ref reader);
@@ -97,6 +100,7 @@ public partial class D2Save
         save.Stats = PlayerStats.Read(ref reader, externalData, save.Version);
         save.Skills = SkillsSection.Read(ref reader, save.Character.Class, save.Character.NumSkills);
         save.Items = ItemsSection.Read(ref reader, externalData, save.Version);
+
         save.Corpses = CorpseSection.Read(ref reader, externalData, save.Version);
 
         // Expansion-only sections
@@ -104,6 +108,10 @@ public partial class D2Save
         {
             save.MercItems = MercItemsSection.Read(ref reader, externalData, save.Character.MercData.HasMerc, save.Version);
             save.IronGolem = IronGolemSection.Read(ref reader, externalData, save.Version);
+
+            // Try to read demon section (v>=103, optional)
+            if (save.Character.Preview.GameMode == GameMode.ReignOfTheWarlock)
+                save.Demon = DemonSection.TryRead(ref reader, externalData, save.Version);
         }
 
         // Capture any remaining bytes (mod-specific trailing data)
@@ -150,8 +158,8 @@ public partial class D2Save
         writer.WriteUInt32(0); // FileSize placeholder
         writer.WriteUInt32(0); // Checksum placeholder
 
-        // Write fixed sections
-        Character.Write(ref writer);
+        // Write fixed sections (pass version for format selection)
+        Character.Write(ref writer, Version);
         Quests.Write(ref writer);
         Waypoints.Write(ref writer);
         PlayerIntro.Write(ref writer);
@@ -167,6 +175,10 @@ public partial class D2Save
         {
             (MercItems ?? new MercItemsSection()).Write(ref writer, externalData, Character.MercData.HasMerc, Version);
             (IronGolem ?? new IronGolemSection()).Write(ref writer, externalData, Version);
+
+            // Write demon section if present
+            if (Character.Preview.GameMode == GameMode.ReignOfTheWarlock)
+                Demon?.Write(ref writer, externalData, Version);
         }
 
         // Write trailing data (mod-specific extensions)
@@ -193,8 +205,9 @@ public partial class D2Save
     /// <returns>Estimated buffer size in bytes.</returns>
     public int EstimateSize()
     {
-        // Base: file header (16) + character (319) + quest (298) + waypoint (80) + intro (52) = 765 bytes
-        int size = 765;
+        // Base: file header (16) + character (version-dependent) + quest (298) + waypoint (80) + intro (52)
+        int charSize = Character.GetSize(Version);
+        int size = 16 + charSize + 298 + 80 + 52;
 
         // Stats: ~33 bytes typical (16 stats * ~15 bits average + header)
         size += 50;
@@ -224,6 +237,17 @@ public partial class D2Save
             if (IronGolem?.GolemItem != null)
             {
                 size += CountItemsRecursive([IronGolem.GolemItem]) * 200;
+            }
+
+            // Demon section
+            if (Character.Preview.GameMode == GameMode.ReignOfTheWarlock && Demon != null)
+            {
+                size += 6; // header
+                if (Demon.DemonData != null)
+                {
+                    // 92-byte struct + estimated stat blob
+                    size += 92 + 4 + Demon.DemonData.Stats.Count * 8;
+                }
             }
         }
 
@@ -261,18 +285,28 @@ public partial class D2Save
 
     /// <summary>
     /// Prepares the save data for writing to a specific version format.
-    /// Handles conversion between 1.14 (version 96) and D2R (version 97+) formats.
+    /// Handles conversion between 1.14 (version 96) and D2R (version 97+) formats,
+    /// and between v&lt;=103 and v>=104 header formats.
     /// </summary>
     private void PrepareForVersion(uint sourceVersion, uint targetVersion)
     {
         bool sourceIsD2R = sourceVersion > 96;
         bool targetIsD2R = targetVersion > 96;
 
-        // Only convert if source and target formats differ
+        // Handle 1.14 <-> D2R conversion
         if (!sourceIsD2R && targetIsD2R)
             Convert114ToD2R();
         else if (sourceIsD2R && !targetIsD2R)
             ConvertD2RTo114();
+
+        // Handle v<=103 <-> v>=104 header format conversion
+        bool sourceIsNewHeader = sourceVersion >= 104;
+        bool targetIsNewHeader = targetVersion >= 104;
+
+        if (!sourceIsNewHeader && targetIsNewHeader)
+            Convert103To104();
+        else if (sourceIsNewHeader && !targetIsNewHeader)
+            Convert104To103();
     }
 
     /// <summary>
@@ -332,6 +366,51 @@ public partial class D2Save
         Character.Preview.Head = new PreviewItem();
 
         // BodyLocation: keep as-is (1.14 handles None fine)
+    }
+
+    /// <summary>
+    /// Converts from old header format (v&lt;=103) to new header format (v>=104).
+    /// </summary>
+    private void Convert103To104()
+    {
+        // Name: Character.Name -> PreviewData.Name (if not already done by Convert114ToD2R)
+        if (!string.IsNullOrEmpty(Character.Name))
+        {
+            Character.Preview.Name = Character.Name;
+            Character.Name = "";
+        }
+
+        // GuildEmblemColor: keep low byte (uint -> byte)
+        Character.Preview.GuildEmblemColor = Character.Preview.GuildEmblemColor & 0xFF;
+
+        // GameMode: derive from CharacterFlags
+        Character.Preview.GameMode = Character.Flags.HasFlag(CharacterFlags.Expansion) ? GameMode.Expansion : GameMode.Classic;
+
+        // SaveTimes/Experiences: slots 0-1 already populated, 2-5 remain zero (default)
+    }
+
+    /// <summary>
+    /// Converts from new header format (v>=104) to old header format (v&lt;=103).
+    /// </summary>
+    private void Convert104To103()
+    {
+        // Name: PreviewData.Name -> Character.Name (truncate to 15 chars)
+        if (string.IsNullOrEmpty(Character.Name) && !string.IsNullOrEmpty(Character.Preview.Name))
+        {
+            Character.Name = Character.Preview.Name.Length > 15
+                ? Character.Preview.Name[..15]
+                : Character.Preview.Name;
+        }
+
+        // GuildEmblemColor: byte -> uint (zero-extend, already correct)
+
+        // SaveTimes/Experiences: only [0] and [1] are used in old format
+        // Zero out slots 2-5
+        for (int i = 2; i < 6; i++)
+        {
+            Character.Preview.SaveTimes[i] = 0;
+            Character.Preview.Experiences[i] = 0;
+        }
     }
 
     /// <summary>

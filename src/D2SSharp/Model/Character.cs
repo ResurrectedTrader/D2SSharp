@@ -4,17 +4,20 @@ using D2SSharp.IO;
 namespace D2SSharp.Model;
 
 /// <summary>
-/// Character section (319 bytes, offset 0x10).
+/// Character section. v&lt;=103: 319 bytes. v>=104: 387 bytes (no Name, larger PreviewData).
 /// </summary>
 public partial class Character
 {
-    /// <summary>Section size in bytes.</summary>
-    public const int Size = 319;
+    /// <summary>Section size in bytes for v<=103.</summary>
+    public const int SizeV103 = 319;
+
+    /// <summary>Section size in bytes for v>=104.</summary>
+    public const int SizeV104 = 387;
 
     /// <summary>Active weapon set (bit 0).</summary>
     public uint WeaponSwitch { get; set; }
 
-    /// <summary>Character name (max 15 chars + null).</summary>
+    /// <summary>Character name (max 15 chars + null). Not serialized in v>=104.</summary>
     public string Name { get; set; } = "";
 
     /// <summary>Character save flags.</summary>
@@ -77,14 +80,23 @@ public partial class Character
     public PreviewData Preview { get; set; } = new();
 
     /// <summary>
+    /// Gets the character section size for the given save version.
+    /// </summary>
+    public static int GetSize(uint saveVersion) => saveVersion >= 104 ? SizeV104 : SizeV103;
+
+    /// <summary>
     /// Reads character data from a BitReader.
     /// </summary>
-    public static Character Read(ref BitReader reader)
+    public static Character Read(ref BitReader reader, uint saveVersion)
     {
         var data = new Character();
 
         data.WeaponSwitch = reader.ReadUInt32();
-        data.Name = reader.ReadFixedString(16);
+
+        // Name field only present in v<=103
+        if (saveVersion < 104)
+            data.Name = reader.ReadFixedString(16);
+
         data.Flags = (CharacterFlags)reader.ReadUInt32();
         data.Class = (CharacterClass)reader.ReadByte();
         data.NumStats = reader.ReadByte();
@@ -111,7 +123,7 @@ public partial class Character
 
         data.MapSeed = reader.ReadUInt32();
         data.MercData = MercData.Read(ref reader);
-        data.Preview = PreviewData.Read(ref reader);
+        data.Preview = PreviewData.Read(ref reader, saveVersion);
 
         return data;
     }
@@ -119,10 +131,14 @@ public partial class Character
     /// <summary>
     /// Writes character data to a BitWriter.
     /// </summary>
-    public void Write(ref BitWriter writer)
+    public void Write(ref BitWriter writer, uint saveVersion)
     {
         writer.WriteUInt32(WeaponSwitch);
-        writer.WriteFixedString(Name, 16);
+
+        // Name field only present in v<=103
+        if (saveVersion < 104)
+            writer.WriteFixedString(Name, 16);
+
         writer.WriteUInt32((uint)Flags);
         writer.WriteByte((byte)Class);
         writer.WriteByte(NumStats);
@@ -148,6 +164,6 @@ public partial class Character
 
         writer.WriteUInt32(MapSeed);
         MercData.Write(ref writer);
-        Preview.Write(ref writer);
+        Preview.Write(ref writer, saveVersion);
     }
 }

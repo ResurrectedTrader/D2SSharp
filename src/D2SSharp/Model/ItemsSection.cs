@@ -4,7 +4,7 @@ using D2SSharp.IO;
 namespace D2SSharp.Model;
 
 /// <summary>
-/// Items section container - extends List&lt;Item&gt; for direct item access.
+/// Items section container - extends List<Item> for direct item access.
 /// </summary>
 public partial class ItemsSection : List<Item>
 {
@@ -16,7 +16,7 @@ public partial class ItemsSection : List<Item>
     /// </summary>
     /// <param name="reader">The bit reader.</param>
     /// <param name="externalData">External game data.</param>
-    /// <param name="saveVersion">Save file version (determines format: &gt;96 uses D2R format).</param>
+    /// <param name="saveVersion">Save file version (determines format: >96 uses D2R format).</param>
     public static ItemsSection Read(ref BitReader reader, IExternalData externalData, uint saveVersion)
     {
         var section = new ItemsSection();
@@ -43,7 +43,7 @@ public partial class ItemsSection : List<Item>
     /// </summary>
     /// <param name="writer">The bit writer.</param>
     /// <param name="externalData">External game data.</param>
-    /// <param name="saveVersion">Save file version (determines format: &gt;96 uses D2R format).</param>
+    /// <param name="saveVersion">Save file version (determines format: >96 uses D2R format).</param>
     public void Write(ref BitWriter writer, IExternalData externalData, uint saveVersion)
     {
         // Write magic "JM"

@@ -8,11 +8,13 @@ A C# library for reading and writing Diablo 2 save files (.d2s character saves a
 ## Features
 
 - Full read/write support for character save files (.d2s) and shared stash (.d2i)
-- Supports D2 LOD (version 96) and D2R (version 97+) formats
-- Version conversion between D2 LOD and D2R formats
+- Supports D2 LOD (version 96) and D2R (version 97-105) formats
+- Version conversion across all format boundaries (v96↔v97+, v<=103↔v104+, v<=104↔v105+)
 - Complete item parsing including stats, sockets, runewords, and set bonuses
+- Shared stash tab types: Normal, AdvancedStash (stackable items), and Chronicle (item find tracking)
+- DemonSection support (v103+) for summoned creature persistence
 - Full round-tripping support - produces identical outputs, as verified by tests
-- Separate [zero-copy overlay API](#overlay-api-zero-copy-access) for modifying header fields (name, level, flags, waypoints) without parsing the full save 
+- Separate [zero-copy overlay API](#overlay-api-zero-copy-access) for modifying header fields (name, level, flags, waypoints) without parsing the full save
 - External .txt file support for modded game data
 - Zero external dependencies beyond .NET
 
@@ -91,36 +93,67 @@ D2StashSave stash = D2StashSave.Read(stashBytes);
 
 foreach (var tab in stash)
 {
-    Console.WriteLine($"Tab: {tab.Name}, Items: {tab.Items.Count}");
+    Console.WriteLine($"Tab type: {tab.TabType}, Gold: {tab.Gold}");
+
+    if (tab.TabType == StashTabType.Chronicle)
+    {
+        // Chronicle tabs track found set/unique/runeword items
+        Console.WriteLine($"  Chronicle entries: {tab.Chronicle!.SetEntries.Count}");
+    }
+    else
+    {
+        // Normal and AdvancedStash tabs contain items
+        Console.WriteLine($"  Items: {tab.Items.Count}");
+    }
 }
 ```
 
 ## Overlay API (Zero-Copy Access)
 
-For simple modifications to the fixed-size header sections, the overlay API provides direct memory access without parsing the entire save file.
+For simple modifications to the fixed-size header sections, the overlay API provides direct memory access without parsing the entire save file. Two layout structs exist because v104+ saves have a different header layout:
+
+- **`D2SaveLayout`** (765 bytes) — for saves with version <= 103
+- **`D2SaveLayoutV104`** (833 bytes) — for saves with version >= 104
+
+Using the wrong layout for a version throws `InvalidDataException`.
 
 ```csharp
 using D2SSharp.Model;
 
 byte[] data = File.ReadAllBytes("MyCharacter.d2s");
 
-// Get a reference directly into the byte array
-ref var overlay = ref D2SaveLayout.From(data);
+// Check version to pick the right layout
+uint version = BitConverter.ToUInt32(data, 4);
+if (version >= 104)
+{
+    ref var overlay = ref D2SaveLayoutV104.From(data);
 
-// Read fields directly (Name is on D2SaveLayout, handles version differences)
-Console.WriteLine($"Name: {overlay.Name}");
-Console.WriteLine($"Level: {overlay.Character.Level}");
-Console.WriteLine($"Class: {overlay.Character.Class}");
+    // Name always lives in Preview for v104+
+    Console.WriteLine($"Name: {overlay.Name}");
+    Console.WriteLine($"Level: {overlay.Character.Level}");
+    Console.WriteLine($"GameMode: {overlay.Character.Preview.GameMode}");
 
-// Modify character
-overlay.Name = "NewName";
-overlay.Character.MercData.Experience = 1000000;
+    // v104+ exposes 6 save time slots and 6 experience slots
+    Console.WriteLine($"SaveTimes[0]: {overlay.Character.Preview.SaveTimes[0]}");
+    Console.WriteLine($"Experiences[0]: {overlay.Character.Preview.Experiences[0]}");
 
-// Unlock all waypoints
-overlay.Waypoints.UnlockAllWaypoints();
+    overlay.Name = "NewName";
+    overlay.Waypoints.UnlockAllWaypoints();
+    D2SaveLayoutV104.UpdateChecksum(data);
+}
+else
+{
+    ref var overlay = ref D2SaveLayout.From(data);
 
-// Update checksum and save
-D2SaveLayout.UpdateChecksum(data);
+    // Name is version-aware (Character.Name for v96, Preview.Name for v97+)
+    Console.WriteLine($"Name: {overlay.Name}");
+    Console.WriteLine($"Level: {overlay.Character.Level}");
+
+    overlay.Name = "NewName";
+    overlay.Waypoints.UnlockAllWaypoints();
+    D2SaveLayout.UpdateChecksum(data);
+}
+
 File.WriteAllBytes("MyCharacter.d2s", data);
 ```
 
@@ -140,12 +173,13 @@ The overlay API is **~5700x faster** for reading character name and **~87x faste
 
 ### Overlay Limitations
 
-The overlay API only covers the fixed-size header sections (first 765 bytes):
+The overlay API only covers the fixed-size header sections (765 bytes for v<=103, 833 bytes for v>=104):
 
 | Section | Supported Fields |
 |---------|-----------------|
 | Header | Version, FileSize, Checksum |
 | Character | Name, Level, Class, Flags, MercData, Hotkeys, Appearance |
+| Preview | PreviewItems, SaveTimes, Experiences, GameMode (v104+) |
 | Quests | All quest flags for all difficulties |
 | Waypoints | All waypoint flags for all difficulties |
 | PlayerIntro | NPC/Quest intro flags |
@@ -158,19 +192,23 @@ The overlay API only covers the fixed-size header sections (first 765 bytes):
 |---------|------|-------|
 | 96 | D2 LOD 1.10+ | 32-bit item codes, 7-bit strings |
 | 97 | D2 Resurrected | Huffman-encoded item codes, 7-bit strings |
-| 98+ | D2 Resurrected | Huffman-encoded item codes, 8-bit strings |
+| 98-99 | D2 Resurrected | Huffman-encoded item codes, 8-bit strings |
+| 100-102 | D2R 2.x | Advanced stash tab types, chronicle data, item find tracking |
+| 103 | D2R 2.x | DemonSection ("lf" magic) for summoned creature persistence |
+| 104 | D2R 2.x | New header layout (833 bytes), Name moved to PreviewData, GameMode field |
+| 105 | D2R 2.x | Item quantity uses 1-bit presence flag for all items |
 
 ## Version Conversion
 
-The library supports converting saves between D2 LOD (1.14) and D2R formats by specifying a target version when writing:
+The library supports converting saves between formats by specifying a target version when writing. Conversion is handled across three boundaries: v96↔v97+ (1.14↔D2R), v<=103↔v104+ (old↔new header), and v<=104↔v105+ (item quantity format).
 
 ```csharp
 // Read a 1.14 save (version 96)
 var save = D2Save.Read(File.ReadAllBytes("old_character.d2s"));
 
-// Write as D2R format (version 99)
+// Write as latest D2R format (version 105)
 byte[] buffer = new byte[save.EstimateSize()];
-int written = save.Write(buffer, targetVersion: 99);
+int written = save.Write(buffer, targetVersion: 105);
 File.WriteAllBytes("new_character.d2s", buffer.AsSpan(0, written).ToArray());
 ```
 
@@ -197,6 +235,20 @@ The library handles the following format differences automatically:
 | `Character.Preview.*` | Zeroed (1.14 doesn't use preview items) |
 | `Item.Position.BodyLocation` | Kept as `None` for stored items (D2R doesn't preserve original equip slot) |
 
+#### v<=103 ↔ v104+ (Header Layout)
+
+| Field | Conversion |
+|-------|------------|
+| `Character.Name` | Removed in v104+; name is only in `Character.Preview.Name` |
+| `PreviewData` | Expands from 144 to 228 bytes: `SaveTimes[6]`, `Experiences[6]`, `GameMode` |
+| `DemonSection` | Added in v103+; initialized empty when upgrading from earlier versions |
+
+#### v<=104 ↔ v105+ (Item Format)
+
+| Field | Conversion |
+|-------|------------|
+| `Item.Quantity` | v105+ uses a 1-bit presence flag for all items, not just stackable |
+
 #### Binary Differences
 
 When comparing converted saves to saves created by the game:
@@ -210,7 +262,7 @@ These differences do not affect gameplay - the converted saves are fully functio
 
 ## External Data
 
-The library includes embedded game data tables for versions 96, 97, and 99, which are used automatically. For modded games with custom items/stats, you can provide your own txt files:
+The library includes embedded game data tables for versions 96, 97, 99, and 105, which are used automatically. For modded games with custom items/stats, you can provide your own txt files:
 
 ```csharp
 using D2SSharp.Data;

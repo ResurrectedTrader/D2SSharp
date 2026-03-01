@@ -112,7 +112,7 @@ public ref struct BitWriter
     /// <summary>
     /// Writes bytes from a span. Must be byte-aligned.
     /// </summary>
-    public void WriteBytes(ReadOnlySpan<byte> bytes)
+    public void WriteBytes(scoped ReadOnlySpan<byte> bytes)
     {
         if ((_bitPosition & 7) != 0)
             throw new InvalidOperationException("WriteBytes requires byte alignment");

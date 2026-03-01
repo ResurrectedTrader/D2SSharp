@@ -217,8 +217,8 @@ public class ConversionBinaryTests
         reader.ReadUInt32(); // checksum
         positions.Add(("Header", reader.BytePosition));
 
-        // Character (319 bytes)
-        var character = Character.Read(ref reader);
+        // Character (319 bytes for v<=103, 387 bytes for v>=104)
+        var character = Character.Read(ref reader, version);
         positions.Add(("Character", reader.BytePosition));
 
         // Quests (298 bytes)

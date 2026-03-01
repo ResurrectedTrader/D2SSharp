@@ -143,7 +143,7 @@ public ref struct BitReader
     /// <summary>
     /// Reads bytes into the provided span. Must be byte-aligned.
     /// </summary>
-    public void ReadBytes(Span<byte> destination)
+    public void ReadBytes(scoped Span<byte> destination)
     {
         ReadBytes(destination.Length).CopyTo(destination);
     }

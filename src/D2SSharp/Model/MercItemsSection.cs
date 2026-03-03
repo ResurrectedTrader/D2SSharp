@@ -20,7 +20,7 @@ public partial class MercItemsSection
     /// <param name="reader">The bit reader.</param>
     /// <param name="externalData">External game data.</param>
     /// <param name="hasMerc">Whether a mercenary exists (from MercData.HasMerc).</param>
-    /// <param name="saveVersion">Save file version (determines format: &gt;96 uses D2R format).</param>
+    /// <param name="saveVersion">Save file version (determines format: >96 uses D2R format).</param>
     public static MercItemsSection Read(ref BitReader reader, IExternalData externalData, bool hasMerc, uint saveVersion)
     {
         var section = new MercItemsSection();
@@ -46,7 +46,7 @@ public partial class MercItemsSection
     /// <param name="writer">The bit writer.</param>
     /// <param name="externalData">External game data.</param>
     /// <param name="hasMerc">Whether a mercenary exists (from MercData.HasMerc).</param>
-    /// <param name="saveVersion">Save file version (determines format: &gt;96 uses D2R format).</param>
+    /// <param name="saveVersion">Save file version (determines format: >96 uses D2R format).</param>
     public void Write(ref BitWriter writer, IExternalData externalData, bool hasMerc, uint saveVersion)
     {
         // Write magic "jf"

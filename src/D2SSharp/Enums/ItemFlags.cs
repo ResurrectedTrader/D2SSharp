@@ -30,5 +30,8 @@ public enum ItemFlags : uint
     JustSaved = 0x00800000,
     Personalized = 0x01000000,
     LowQuality = 0x02000000,
-    Runeword = 0x04000000
+    Runeword = 0x04000000,
+    Duplicated = 0x08000000,
+    Chronicle = 0x10000000,
+    ChronicleCompact = 0x20000000
 }

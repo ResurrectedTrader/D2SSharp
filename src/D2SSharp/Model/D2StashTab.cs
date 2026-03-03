@@ -27,11 +27,20 @@ public partial class D2StashTab
     /// <summary>Season number the stash belongs to (0 for non-seasonal).</summary>
     public ushort Season { get; set; }
 
-    /// <summary>Reserved data/padding (44 bytes).</summary>
-    public byte[] Reserved { get; set; } = new byte[44];
+    /// <summary>Reserved data/padding (43 bytes after StashTabType).</summary>
+    public byte[] Reserved { get; set; } = new byte[43];
 
-    /// <summary>Items stored in the stash tab.</summary>
+    /// <summary>
+    /// Stash tab type (StashFormat >= 2 only).
+    /// Determines what the tab body contains.
+    /// </summary>
+    public StashTabType TabType { get; set; }
+
+    /// <summary>Items stored in the stash tab (for Normal and AdvancedStash tabs).</summary>
     public ItemsSection Items { get; set; } = new();
+
+    /// <summary>Chronicle data (for Chronicle tabs only).</summary>
+    public ChronicleSection? Chronicle { get; set; }
 
     /// <summary>
     /// Reads a single stash tab from a BitReader.
@@ -53,8 +62,25 @@ public partial class D2StashTab
         tab.Gold = reader.ReadUInt32();
         ushort size = reader.ReadUInt16(); // Size field (not stored, used for validation)
         tab.Season = reader.ReadUInt16();
+        tab.TabType = (StashTabType)reader.ReadByte();
         reader.ReadBytes(tab.Reserved);
-        tab.Items = ItemsSection.Read(ref reader, externalData, tab.ItemFormat);
+
+        // Game forces tabType=0 for StashFormat < 2
+        if (tab.StashFormat < 2)
+            tab.TabType = StashTabType.Normal;
+
+        int bodySize = size - (int)HeaderSize;
+
+        switch (tab.TabType)
+        {
+            case StashTabType.Chronicle:
+                tab.Chronicle = ChronicleSection.Read(ref reader, bodySize);
+                break;
+
+            default: // Normal and AdvancedStash
+                tab.Items = ItemsSection.Read(ref reader, externalData, tab.ItemFormat);
+                break;
+        }
 
         // Seek to the correct position for the next tab
         reader.SetBytePosition(startPosition + size);
@@ -78,6 +104,10 @@ public partial class D2StashTab
         // Update Version permanently (data is now in the new format)
         ItemFormat = writeVersion;
 
+        // Chronicle tabs don't exist in StashFormat < 2, skip entirely
+        if (TabType == StashTabType.Chronicle && StashFormat < 2)
+            return;
+
         int startPosition = writer.BytesWritten;
 
         writer.WriteUInt32(Magic);
@@ -89,9 +119,19 @@ public partial class D2StashTab
         int sizeFieldPosition = writer.BitPosition;
         writer.WriteUInt16(0);
         writer.WriteUInt16(Season);
+        writer.WriteByte((byte)TabType);
         writer.WriteBytes(Reserved);
 
-        Items.Write(ref writer, externalData, writeVersion);
+        switch (TabType)
+        {
+            case StashTabType.Chronicle:
+                Chronicle?.Write(ref writer);
+                break;
+
+            default: // Normal and AdvancedStash
+                Items.Write(ref writer, externalData, writeVersion);
+                break;
+        }
 
         // Calculate this tab's size and write it back
         int tabSize = writer.BytesWritten - startPosition;
@@ -113,6 +153,19 @@ public partial class D2StashTab
         // Only convert if source and target formats differ
         if (!sourceIsD2R && targetIsD2R)
             Convert114ToD2R();
+
+        // Upgrade StashFormat for v100+ (enables TabType)
+        if (targetVersion >= 100)
+        {
+            if (StashFormat < 2)
+                StashFormat = 2;
+        }
+        else if (targetVersion > 96 && StashFormat >= 2)
+        {
+            // Downgrade StashFormat for pre-v100 D2R
+            StashFormat = 1;
+            TabType = StashTabType.Normal;
+        }
     }
 
     /// <summary>

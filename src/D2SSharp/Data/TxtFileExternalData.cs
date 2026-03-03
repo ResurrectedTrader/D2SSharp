@@ -18,6 +18,7 @@ public class TxtFileExternalData : IExternalData
         (96, "_96.", ["armor.txt", "ItemStatCost.txt", "ItemTypes.txt", "misc.txt", "weapons.txt"]),
         (97, "_97.", ["Armor.txt", "ItemStatCost.txt", "itemtypes.txt", "Misc.txt", "Weapons.txt"]),
         (99, "_99.", ["armor.txt", "itemstatcost.txt", "itemtypes.txt", "misc.txt", "weapons.txt"]),
+        (105, "_105.", ["armor.txt", "itemstatcost.txt", "itemtypes.txt", "misc.txt", "weapons.txt"]),
     ];
 
     /// <summary>

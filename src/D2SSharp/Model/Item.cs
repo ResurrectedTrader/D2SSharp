@@ -118,13 +118,27 @@ public partial class Item
     /// <summary>Socket count, and socketed items.</summary>
     public List<Item?> Sockets { get; set; } = [];
 
+    // --- v100+ chronicle data (IFLAG_CHRONICLE, flag bit 28 = 0x10000000) ---
+    /// <summary>Chronicle ID (16 bits, v100+ with chronicle flag).</summary>
+    public ushort? ChronicleId { get; set; }
+
+    /// <summary>Chronicle timestamp in minutes since custom epoch (32 bits, when IFLAG_CHRONICLE_COMPACT bit 29 is NOT set).</summary>
+    public uint? ChronicleTimestamp { get; set; }
+
+    /// <summary>Characters that would receive the chronicle entry when the item is identified (up to 8, v100+).</summary>
+    public List<CharacterIdentity>? ChronicleRecipients { get; set; }
+
+    // --- v100+ advanced stash data (AdvancedStashStackable column in items.txt) ---
+    /// <summary>Stack size for items in advanced stash tabs (8 bits, v100+).</summary>
+    public byte? AdvancedStashStackSize { get; set; }
+
     /// <summary>
     /// Reads an item from a BitReader.
     /// Matches C++ ITEMS_DecodeItemFromBitstream structure.
     /// </summary>
     /// <param name="reader">The bit reader.</param>
     /// <param name="externalData">External game data.</param>
-    /// <param name="saveVersion">Save file version (determines format: &gt;96 uses D2R format).</param>
+    /// <param name="saveVersion">Save file version (determines format: 96 uses D2R format).</param>
     public static Item Read(ref BitReader reader, IExternalData externalData, uint saveVersion)
     {
         var item = new Item();
@@ -138,7 +152,7 @@ public partial class Item
     /// </summary>
     /// <param name="reader">The bit reader.</param>
     /// <param name="externalData">External game data.</param>
-    /// <param name="saveVersion">Save file version (determines format: &gt;96 uses D2R format).</param>
+    /// <param name="saveVersion">Save file version (determines format: >96 uses D2R format).</param>
     public void ReadFrom(ref BitReader reader, IExternalData externalData, uint saveVersion)
     {
         if (saveVersion <= 96)
@@ -165,13 +179,21 @@ public partial class Item
         Flags = flags;
 
         // Branch based on CompactSave flag (matches C++ structure)
-        if (flags.HasFlag(ItemFlags.CompactSave))
+        try
         {
-            ReadCompactItem(ref reader, externalData, saveVersion);
+            if (flags.HasFlag(ItemFlags.CompactSave))
+            {
+                ReadCompactItem(ref reader, externalData, saveVersion);
+            }
+            else
+            {
+                ReadCompleteItem(ref reader, externalData, isGamble, saveVersion);
+            }
         }
-        else
+        catch (Exception ex) when (ex is not InvalidDataException || !ex.Message.Contains("item code="))
         {
-            ReadCompleteItem(ref reader, externalData, isGamble, saveVersion);
+            throw new InvalidDataException(
+                $"Error parsing item code={ItemCodeString} flags=0x{(uint)Flags:X8} compact={flags.HasFlag(ItemFlags.CompactSave)} quality={Quality} at bit {reader.BitPosition}: {ex.Message}", ex);
         }
 
         // C++: Each item uses a fresh byte buffer, so items are byte-aligned
@@ -240,6 +262,9 @@ public partial class Item
         // Realm data (version > 86, bCheckForHeader=true for save files)
         ReadRealmData(ref reader, saveVersion);
 
+        // Advanced stash stack size (v100+, sub_140276B60)
+        ReadAdvancedStashStackSize(ref reader, saveVersion);
+
         // C++ sets default values for compact items
         ItemLevel = 1;
         Quality = ItemQuality.Normal;
@@ -295,7 +320,6 @@ public partial class Item
             int rawAutoAffix = (int)reader.ReadBits(11);
             AutoAffixId = (ushort)(rawAutoAffix + externalData.GetAutoMagicOffset(saveVersion));
         }
-
         // Quality-specific data
         int itemIndex = externalData.GetItemIndex(ItemCode, saveVersion);
         var itemInfo = externalData.GetItemInfo(itemIndex, saveVersion);
@@ -320,7 +344,6 @@ public partial class Item
         {
             PersonalizedName = ReadString(ref reader, saveVersion);
         }
-
         // Realm data (bServer=true for save files, version > 86)
         ReadRealmData(ref reader, saveVersion);
 
@@ -362,8 +385,15 @@ public partial class Item
                 PlayerGold = reader.ReadBool();
         }
 
-        // Stackable quantity (bit width is version-dependent, not from ItemStatCost)
-        if (itemInfo.IsStackable)
+        // Stackable quantity
+        // v105+: 1-bit presence flag for ALL items, then optional 9-bit quantity
+        // v<=104: only stackable items get quantity (bit width is version-dependent)
+        if (saveVersion > 104)
+        {
+            if (reader.ReadBool())
+                Quantity = (int)reader.ReadBits(9);
+        }
+        else if (itemInfo.IsStackable)
         {
             Quantity = (int)reader.ReadBits(externalData.GetQuantityBits(saveVersion));
         }
@@ -404,6 +434,12 @@ public partial class Item
         {
             RunewordStats = ReadStatList(ref reader, externalData, saveVersion);
         }
+
+        // Chronicle data (v100+, IFLAG_CHRONICLE = bit 28)
+        ReadChronicle(ref reader, saveVersion);
+
+        // Advanced stash stack size (v100+, sub_140276B60)
+        ReadAdvancedStashStackSize(ref reader, saveVersion);
     }
 
     /// <summary>
@@ -462,6 +498,7 @@ public partial class Item
 
     /// <summary>
     /// Reads a stat list with paired stat handling.
+    /// Returns the list of parsed stats plus optional raw trailing bit data for unknown stats.
     /// </summary>
     private static List<Stat> ReadStatList(ref BitReader reader, IExternalData externalData, uint saveVersion)
     {
@@ -473,16 +510,16 @@ public partial class Item
             if (statId == StatId.Terminator)
                 break;
 
-            var statInfo = externalData.GetStatInfo(statId, saveVersion);
+            var info = externalData.GetStatInfo(statId, saveVersion);
             int layer = 0;
-            if (statInfo.SaveParamBits > 0)
+            if (info.SaveParamBits > 0)
             {
-                layer = (int)reader.ReadBits(statInfo.SaveParamBits);
+                layer = (int)reader.ReadBits(info.SaveParamBits);
             }
 
             // C++: value = (raw - SaveAdd) << ValShift
-            int rawValue = (int)reader.ReadBits(statInfo.SaveBits) - statInfo.SaveAdd;
-            long value = (long)rawValue << statInfo.ValShift;
+            int rawValue = (int)reader.ReadBits(info.SaveBits) - info.SaveAdd;
+            long value = (long)rawValue << info.ValShift;
             stats.Add(new Stat(statId, layer, value));
 
             // Handle paired stats - read additional stats that follow without their own ID
@@ -513,7 +550,7 @@ public partial class Item
     /// </summary>
     /// <param name="writer">The bit writer.</param>
     /// <param name="externalData">External game data.</param>
-    /// <param name="saveVersion">Save file version (determines format: &gt;96 uses D2R format).</param>
+    /// <param name="saveVersion">Save file version (determines format: >96 uses D2R format).</param>
     public void Write(ref BitWriter writer, IExternalData externalData, uint saveVersion)
     {
         if (saveVersion <= 96)
@@ -603,6 +640,9 @@ public partial class Item
 
         // Realm data
         WriteRealmData(ref writer, saveVersion);
+
+        // Advanced stash stack size (v100+)
+        WriteAdvancedStashStackSize(ref writer, saveVersion);
     }
 
     private void WriteCompleteItem(ref BitWriter writer, IExternalData externalData, ItemTypeInfo itemInfo, uint saveVersion)
@@ -726,8 +766,17 @@ public partial class Item
                 writer.WriteBool(PlayerGold);
         }
 
-        // Stackable quantity (bit width is version-dependent, not from ItemStatCost)
-        if (itemInfo.IsStackable)
+        // Stackable quantity
+        // v105+: 1-bit presence flag for ALL items, then optional 9-bit quantity
+        // v<=104: only stackable items get quantity (bit width is version-dependent)
+        if (saveVersion > 104)
+        {
+            bool hasQuantity = Quantity.HasValue;
+            writer.WriteBool(hasQuantity);
+            if (hasQuantity)
+                writer.WriteBits((uint)Math.Clamp(Quantity!.Value, 0, 511), 9);
+        }
+        else if (itemInfo.IsStackable)
         {
             int maxQuantity = (1 << externalData.GetQuantityBits(saveVersion)) - 1;
             int quantityValue = Math.Clamp(Quantity ?? 0, 0, maxQuantity);
@@ -761,14 +810,9 @@ public partial class Item
                 if ((SetItemMask.Value & (1 << i)) != 0)
                 {
                     if (bonusIndex < SetBonusStats.Count)
-                    {
                         WriteStatList(ref writer, SetBonusStats[bonusIndex], externalData, saveVersion);
-                    }
                     else
-                    {
-                        // No data for this bit - write empty list (just terminator)
                         WriteStatList(ref writer, [], externalData, saveVersion);
-                    }
                     bonusIndex++;
                 }
             }
@@ -779,6 +823,12 @@ public partial class Item
         {
             WriteStatList(ref writer, RunewordStats ?? [], externalData, saveVersion);
         }
+
+        // Chronicle data (v100+, IFLAG_CHRONICLE = bit 28)
+        WriteChronicle(ref writer, saveVersion);
+
+        // Advanced stash stack size (v100+)
+        WriteAdvancedStashStackSize(ref writer, saveVersion);
     }
 
     /// <summary>
@@ -837,8 +887,7 @@ public partial class Item
                 writtenStats.Add(pairedStatId);
 
                 // C++: raw = (value >> ValShift) + SaveAdd
-                // Stat is a record struct, so check if we found a matching stat by ID
-                long pairedValue = pairedStat.Id == pairedStatId ? pairedStat.Value : 0;
+                long pairedValue = pairedStat is not null ? pairedStat.Value : 0;
                 long pairedShifted = pairedValue >> pairedInfo.ValShift;
                 writer.WriteBits((uint)(pairedShifted + pairedInfo.SaveAdd), pairedInfo.SaveBits);
             }
@@ -853,7 +902,7 @@ public partial class Item
 
     /// <summary>
     /// Reads the item format version using the appropriate encoding for the save version.
-    /// Old format (saveVersion ≤ 96): 10 bits
+    /// Old format (saveVersion &lt;= 96): 10 bits
     /// New format (saveVersion > 96, server mode): 1 bit flag + 2 bits value
     /// </summary>
     private static ushort ReadItemFormatVersion(ref BitReader reader, uint saveVersion)
@@ -872,7 +921,7 @@ public partial class Item
 
     /// <summary>
     /// Writes the item format version using the appropriate encoding for the save version.
-    /// Old format (saveVersion ≤ 96): 10 bits
+    /// Old format (saveVersion &lt;= 96): 10 bits
     /// New format (saveVersion > 96, server mode): 1 bit flag + 2 bits value
     /// </summary>
     private static void WriteItemFormat(ref BitWriter writer, uint version, uint saveVersion)
@@ -973,6 +1022,146 @@ public partial class Item
             writer.WriteUInt32(RealmData.Length > 1 ? RealmData[1] : 0);
             if (saveVersion > 93)
                 writer.WriteUInt32(RealmData.Length > 2 ? RealmData[2] : 0);
+        }
+    }
+
+    /// <summary>
+    /// Hardcoded item codes that have stacked item data in v100-101.
+    /// </summary>
+    private static readonly HashSet<uint> StackableItemCodes = BuildStackableItemCodes(
+        "rvs rvl gcv gfv gsv gzv gpv gcy gfy gsy gly gpy gcb gfb gsb glb gpb gcg gfg gsg glg gpg gcr gfr gsr glr gpr gcw " +
+        "gfw gsw glw gpw skc skf sku skl skz r01 r02 r03 r04 r05 r06 r07 r08 r09 r10 r11 r12 r13 r14 r15 r16 r17 r18 r19 " +
+        "r20 r21 r22 r23 r24 r25 r26 r27 r28 r29 r30 r31 r32 r33 pk1 pk2 pk3 dhn bey mbr toa tes ceh bet fed ");
+
+    /// <summary>
+    /// Parses space-separated 3-char item codes into uint keys.
+    /// Each code is 3 chars + 1 space = 4 bytes, matching D2's space-padded uint encoding.
+    /// The input string must end with a trailing space so the last code is included.
+    /// </summary>
+    private static HashSet<uint> BuildStackableItemCodes(string codes)
+    {
+        var set = new HashSet<uint>();
+        for (int i = 0; i + 3 < codes.Length; i += 4)
+        {
+            uint code = (uint)(codes[i] | (codes[i + 1] << 8) | (codes[i + 2] << 16) | (codes[i + 3] << 24));
+            set.Add(code);
+        }
+        return set;
+    }
+
+    /// <summary>
+    /// Reads advanced stash stack size (v100+, sub_140276B60).
+    /// Controlled by AdvancedStashStackable column in items.txt.
+    /// For v100-101: only for hardcoded stackable item types.
+    /// For v102+: 1-bit flag + optional 8-bit value.
+    /// </summary>
+    private void ReadAdvancedStashStackSize(ref BitReader reader, uint saveVersion)
+    {
+        if (saveVersion <= 99) return;
+
+        if (saveVersion <= 101)
+        {
+            // v100-101: only for items in the hardcoded stackable list
+            if (!StackableItemCodes.Contains(ItemCode)) return;
+        }
+        else
+        {
+            // v102+: 1-bit presence flag
+            if (!reader.ReadBool()) return;
+        }
+
+        AdvancedStashStackSize = (byte)reader.ReadBits(8);
+    }
+
+    /// <summary>
+    /// Writes advanced stash stack size (v100+, sub_14027A650).
+    /// </summary>
+    private void WriteAdvancedStashStackSize(ref BitWriter writer, uint saveVersion)
+    {
+        if (saveVersion <= 99) return;
+
+        if (saveVersion <= 101)
+        {
+            // v100-101: unconditionally present for hardcoded stackable items (no flag bit)
+            if (!StackableItemCodes.Contains(ItemCode)) return;
+            writer.WriteBits(AdvancedStashStackSize ?? 0, 8);
+        }
+        else
+        {
+            // v102+: 1-bit flag + optional 8-bit value
+            writer.WriteBool(AdvancedStashStackSize.HasValue);
+            if (AdvancedStashStackSize.HasValue)
+                writer.WriteBits(AdvancedStashStackSize.Value, 8);
+        }
+    }
+
+    /// <summary>
+    /// Reads chronicle data (v100+, IFLAG_CHRONICLE = bit 28 = 0x10000000).
+    /// Tracks when notable items (Unique/Set/Runeword) were found.
+    /// Normal form: 16-bit chronicle_id, 32-bit timestamp, 4-bit count, count x 64-bit entries.
+    /// Compact form (IFLAG_CHRONICLE_COMPACT = bit 29): 16-bit chronicle_id, 1 x 64-bit entry.
+    /// </summary>
+    private void ReadChronicle(ref BitReader reader, uint saveVersion)
+    {
+        if (saveVersion <= 99) return;
+        if (!Flags.HasFlag(ItemFlags.Chronicle)) return;
+
+        ChronicleId = (ushort)reader.ReadBits(16);
+
+        bool isCompact = Flags.HasFlag(ItemFlags.ChronicleCompact);
+        if (!isCompact)
+        {
+            ChronicleTimestamp = reader.ReadUInt32();
+        }
+
+        int count = isCompact ? 1 : (int)reader.ReadBits(4);
+        if (count > 8) count = 8;
+        if (count <= 0) return;
+
+        ChronicleRecipients = new List<CharacterIdentity>(count);
+        for (int i = 0; i < count; i++)
+        {
+            uint gameAccountId = reader.ReadUInt32();
+            uint characterId = reader.ReadUInt32();
+            ChronicleRecipients.Add(new CharacterIdentity(gameAccountId, characterId));
+        }
+    }
+
+    /// <summary>
+    /// Writes chronicle data (v100+, IFLAG_CHRONICLE = bit 28).
+    /// </summary>
+    private void WriteChronicle(ref BitWriter writer, uint saveVersion)
+    {
+        if (saveVersion <= 99) return;
+        if (!Flags.HasFlag(ItemFlags.Chronicle)) return;
+
+        writer.WriteBits(ChronicleId ?? 0, 16);
+
+        bool isCompact = Flags.HasFlag(ItemFlags.ChronicleCompact);
+        if (!isCompact)
+        {
+            writer.WriteUInt32(ChronicleTimestamp ?? 0);
+        }
+
+        int count;
+        if (isCompact)
+        {
+            count = 1;
+        }
+        else
+        {
+            count = ChronicleRecipients?.Count ?? 0;
+            count = Math.Clamp(count, 0, 8);
+            writer.WriteBits((uint)count, 4);
+        }
+
+        if (ChronicleRecipients != null)
+        {
+            for (int i = 0; i < count && i < ChronicleRecipients.Count; i++)
+            {
+                writer.WriteUInt32(ChronicleRecipients[i].GameAccountId);
+                writer.WriteUInt32(ChronicleRecipients[i].CharacterId);
+            }
         }
     }
 

@@ -110,7 +110,7 @@ public interface IExternalData
 /// <param name="SaveAdd">Offset added when saving (dwSaveAdd)</param>
 /// <param name="ValShift">Bit shift applied to value for fixed-point precision (nValShift).
 /// C++ shifts left on read: (raw - SaveAdd) &lt;&lt; ValShift.
-/// C++ shifts right on write: value &gt;&gt; ValShift + SaveAdd.</param>
+/// C++ shifts right on write: value >> ValShift + SaveAdd.</param>
 public readonly record struct StatInfo(
     byte CsvBits,
     byte CsvParam,

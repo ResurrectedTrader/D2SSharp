@@ -97,24 +97,24 @@ public unsafe struct PreviewDataLayout
     [FieldOffset(40)] public PreviewItemLayout RightHand;
     [FieldOffset(52)] public PreviewItemLayout Torso;
     [FieldOffset(64)] public PreviewItemLayout Head;
-    [FieldOffset(76)] private fixed byte _name[64];
-    [FieldOffset(140)] public uint Unk1;
+    [FieldOffset(76)] private fixed byte _name[60];
+    [FieldOffset(136)] public ulong Unk1;
 
     /// <summary>Internal name field access for D2SaveLayout.Name property.</summary>
     internal string Name
     {
         get
         {
-            ReadOnlySpan<byte> span = MemoryMarshal.CreateReadOnlySpan(ref _name[0], 64);
+            ReadOnlySpan<byte> span = MemoryMarshal.CreateReadOnlySpan(ref _name[0], 60);
             int nullIndex = span.IndexOf((byte)0);
-            if (nullIndex < 0) nullIndex = 64;
+            if (nullIndex < 0) nullIndex = 60;
             return Encoding.UTF8.GetString(span[..nullIndex]);
         }
         set
         {
-            Span<byte> span = MemoryMarshal.CreateSpan(ref _name[0], 64);
+            Span<byte> span = MemoryMarshal.CreateSpan(ref _name[0], 60);
             span.Clear();
-            Encoding.UTF8.GetBytes(value.AsSpan()[..Math.Min(value.Length, 63)], span);
+            Encoding.UTF8.GetBytes(value.AsSpan()[..Math.Min(value.Length, 59)], span);
         }
     }
 }
@@ -191,6 +191,122 @@ public unsafe struct CharacterLayout
             Encoding.ASCII.GetBytes(value.AsSpan()[..Math.Min(value.Length, 15)], span);
         }
     }
+
+    /// <summary>Skill hotkeys (16 slots).</summary>
+    public Span<SkillLayout> SkillHotkeys => MemoryMarshal.CreateSpan(ref Unsafe.As<byte, SkillLayout>(ref _skillHotkeys[0]), 16);
+
+    /// <summary>Appearance graphics (16 bytes).</summary>
+    public Span<byte> AppearanceGraphics => MemoryMarshal.CreateSpan(ref _appearanceGraphics[0], 16);
+
+    /// <summary>Appearance tints/colors (16 bytes).</summary>
+    public Span<byte> AppearanceTints => MemoryMarshal.CreateSpan(ref _appearanceTints[0], 16);
+
+    /// <summary>Current town per difficulty (Normal, NM, Hell).</summary>
+    public Span<byte> TownDifficulty => MemoryMarshal.CreateSpan(ref _townDifficulty[0], 3);
+
+    // Convenience flag accessors
+    public bool IsHardcore
+    {
+        readonly get => (Flags & CharacterFlags.Hardcore) != 0;
+        set => Flags = value ? Flags | CharacterFlags.Hardcore : Flags & ~CharacterFlags.Hardcore;
+    }
+
+    public bool IsDead
+    {
+        readonly get => (Flags & CharacterFlags.Dead) != 0;
+        set => Flags = value ? Flags | CharacterFlags.Dead : Flags & ~CharacterFlags.Dead;
+    }
+
+    public bool IsExpansion
+    {
+        readonly get => (Flags & CharacterFlags.Expansion) != 0;
+        set => Flags = value ? Flags | CharacterFlags.Expansion : Flags & ~CharacterFlags.Expansion;
+    }
+
+    public bool IsLadder
+    {
+        readonly get => (Flags & CharacterFlags.Ladder) != 0;
+        set => Flags = value ? Flags | CharacterFlags.Ladder : Flags & ~CharacterFlags.Ladder;
+    }
+}
+
+/// <summary>
+/// Preview data layout for v>=104 saves (228 bytes within Character section).
+/// v104+ expands to 6 save times, 6 experiences, GameMode byte, and 96-byte name.
+/// </summary>
+[StructLayout(LayoutKind.Explicit, Size = Size)]
+public unsafe struct PreviewDataLayoutV104
+{
+    private const int Size = 228;
+
+    [FieldOffset(0x00)] private fixed ulong _saveTimes[6];
+    [FieldOffset(0x30)] private fixed uint _experiences[6];
+    [FieldOffset(0x48)] public byte GuildEmblemColor;
+    [FieldOffset(0x49)] public GameMode GameMode;
+    [FieldOffset(0x4A)] public ushort PreviewPadding;
+    [FieldOffset(0x4C)] public PreviewItemLayout LeftHand;
+    [FieldOffset(0x58)] public PreviewItemLayout RightHand;
+    [FieldOffset(0x64)] public PreviewItemLayout Torso;
+    [FieldOffset(0x70)] public PreviewItemLayout Head;
+    [FieldOffset(0x7C)] private fixed byte _name[96];
+    [FieldOffset(0xDC)] public ulong Unk1;
+
+    /// <summary>Save timestamps (6 slots, Windows FILETIME).</summary>
+    public Span<ulong> SaveTimes => MemoryMarshal.CreateSpan(ref _saveTimes[0], 6);
+
+    /// <summary>Experience values (6 slots).</summary>
+    public Span<uint> Experiences => MemoryMarshal.CreateSpan(ref _experiences[0], 6);
+
+    /// <summary>Character name (UTF-8, max 96 bytes).</summary>
+    internal string Name
+    {
+        get
+        {
+            ReadOnlySpan<byte> span = MemoryMarshal.CreateReadOnlySpan(ref _name[0], 96);
+            int nullIndex = span.IndexOf((byte)0);
+            if (nullIndex < 0) nullIndex = 96;
+            return Encoding.UTF8.GetString(span[..nullIndex]);
+        }
+        set
+        {
+            Span<byte> span = MemoryMarshal.CreateSpan(ref _name[0], 96);
+            span.Clear();
+            Encoding.UTF8.GetBytes(value.AsSpan()[..Math.Min(value.Length, 95)], span);
+        }
+    }
+
+}
+
+/// <summary>
+/// Character section layout for v>=104 saves (387 bytes at offset 0x10).
+/// v104+ removes the 16-byte Name field and uses PreviewDataLayoutV104 (228 bytes).
+/// </summary>
+[StructLayout(LayoutKind.Explicit, Size = Size)]
+public unsafe struct CharacterLayoutV104
+{
+    private const int Size = 387;
+    internal const int FileOffset = 0x10;
+
+    [FieldOffset(0x00)] public uint WeaponSwitch;
+    [FieldOffset(0x04)] public CharacterFlags Flags;
+    [FieldOffset(0x08)] public CharacterClass Class;
+    [FieldOffset(0x09)] public byte NumStats;
+    [FieldOffset(0x0A)] public byte NumSkills;
+    [FieldOffset(0x0B)] public byte Level;
+    [FieldOffset(0x0C)] public uint CreateTime;
+    [FieldOffset(0x10)] public uint LastSaveTime;
+    [FieldOffset(0x14)] public uint PlayTime;
+    [FieldOffset(0x18)] private fixed byte _skillHotkeys[64];
+    [FieldOffset(0x58)] public SkillLayout LeftSkill;
+    [FieldOffset(0x5C)] public SkillLayout RightSkill;
+    [FieldOffset(0x60)] public SkillLayout SwitchLeftSkill;
+    [FieldOffset(0x64)] public SkillLayout SwitchRightSkill;
+    [FieldOffset(0x68)] private fixed byte _appearanceGraphics[16];
+    [FieldOffset(0x78)] private fixed byte _appearanceTints[16];
+    [FieldOffset(0x88)] private fixed byte _townDifficulty[3];
+    [FieldOffset(0x8B)] public uint MapSeed;
+    [FieldOffset(0x8F)] public MercDataLayout MercData;
+    [FieldOffset(0x9F)] public PreviewDataLayoutV104 Preview;
 
     /// <summary>Skill hotkeys (16 slots).</summary>
     public Span<SkillLayout> SkillHotkeys => MemoryMarshal.CreateSpan(ref Unsafe.As<byte, SkillLayout>(ref _skillHotkeys[0]), 16);
@@ -453,21 +569,94 @@ public struct D2SaveLayout
 
     /// <summary>
     /// Gets a reference to the layout from a byte span.
-    /// Throws InvalidDataException if magic values are invalid.
+    /// Throws InvalidDataException if magic values are invalid or version is >= 104.
+    /// For v104+ saves, use <see cref="D2SaveLayoutV104.From(Span{byte})"/> instead.
     /// </summary>
     public static ref D2SaveLayout From(Span<byte> data)
     {
         ref var layout = ref MemoryMarshal.AsRef<D2SaveLayout>(data);
         if (!layout.IsValid)
             throw new InvalidDataException("Invalid D2 save file: magic values do not match.");
+        if (layout.Header.Version >= 104)
+            throw new InvalidDataException("Save version >= 104 uses a different header layout. Use D2SaveLayoutV104.From() instead.");
         return ref layout;
     }
 
     /// <summary>
     /// Gets a reference to the layout from a byte array.
-    /// Throws InvalidDataException if magic values are invalid.
+    /// Throws InvalidDataException if magic values are invalid or version is >= 104.
+    /// For v104+ saves, use <see cref="D2SaveLayoutV104.From(byte[])"/> instead.
     /// </summary>
     public static ref D2SaveLayout From(byte[] data)
+        => ref From(data.AsSpan());
+
+    /// <summary>
+    /// Updates the checksum in the provided data buffer.
+    /// </summary>
+    public static void UpdateChecksum(Span<byte> data)
+        => ChecksumCalculator.Update(data);
+
+    /// <summary>
+    /// Updates the checksum in the provided data buffer.
+    /// </summary>
+    public static void UpdateChecksum(byte[] data)
+        => ChecksumCalculator.Update(data.AsSpan());
+}
+
+/// <summary>
+/// Blittable layout for the fixed sections of v>=104 D2 save files (833 bytes).
+/// v104+ removes the 16-byte Character.Name field and expands PreviewData from 144 to 228 bytes,
+/// shifting all downstream section offsets by +68 bytes.
+/// </summary>
+[StructLayout(LayoutKind.Explicit, Size = Size)]
+public struct D2SaveLayoutV104
+{
+    private const int Size = 833;
+
+    private const int QuestFileOffset = 0x193;
+    private const int WaypointFileOffset = 0x2BD;
+    private const int PlayerIntroFileOffset = 0x30D;
+
+    [FieldOffset(HeaderLayout.FileOffset)] public HeaderLayout Header;
+    [FieldOffset(CharacterLayoutV104.FileOffset)] public CharacterLayoutV104 Character;
+    [FieldOffset(QuestFileOffset)] public QuestSectionLayout Quests;
+    [FieldOffset(WaypointFileOffset)] public WaypointSectionLayout Waypoints;
+    [FieldOffset(PlayerIntroFileOffset)] public PlayerIntroSectionLayout PlayerIntro;
+
+    /// <summary>Validates all section magic values and version.</summary>
+    private readonly bool IsValid =>
+        Header.IsValid &&
+        Header.Version >= 104 &&
+        Quests.IsValid &&
+        Waypoints.IsValid &&
+        PlayerIntro.IsValid;
+
+    /// <summary>
+    /// Character name (always from Preview.Name in v104+, since Character.Name was removed).
+    /// </summary>
+    public string Name
+    {
+        get => Character.Preview.Name;
+        set => Character.Preview.Name = value;
+    }
+
+    /// <summary>
+    /// Gets a reference to the layout from a byte span.
+    /// Throws InvalidDataException if magic values are invalid or version is &lt; 104.
+    /// </summary>
+    public static ref D2SaveLayoutV104 From(Span<byte> data)
+    {
+        ref var layout = ref MemoryMarshal.AsRef<D2SaveLayoutV104>(data);
+        if (!layout.IsValid)
+            throw new InvalidDataException("Invalid D2 save file: magic values do not match or version < 104.");
+        return ref layout;
+    }
+
+    /// <summary>
+    /// Gets a reference to the layout from a byte array.
+    /// Throws InvalidDataException if magic values are invalid or version is &lt; 104.
+    /// </summary>
+    public static ref D2SaveLayoutV104 From(byte[] data)
         => ref From(data.AsSpan());
 
     /// <summary>

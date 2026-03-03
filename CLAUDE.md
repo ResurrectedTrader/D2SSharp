@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-D2SSharp is a C# library for reading and writing Diablo 2 save files (.d2s character saves and .d2i shared stash files). It supports both the original D2 LOD format (version 96) and the Diablo 2 Resurrected format (version 97+).
+D2SSharp is a C# library for reading and writing Diablo 2 save files (.d2s character saves and .d2i shared stash files). It supports the original D2 LOD format (version 96), Diablo 2 Resurrected format (version 97+), and the latest D2R format (version 105) with its restructured header and new item serialization.
 
 ## Build Commands
 
@@ -26,9 +26,9 @@ dotnet test --logger "console;verbosity=detailed"
 
 ### Core Components
 
-- **D2Save** (`Model/D2Save.cs`): Root model for character save files. Contains all sections: Character, Quests, Waypoints, Skills, Items, Corpses, MercItems, IronGolem.
+- **D2Save** (`Model/D2Save.cs`): Root model for character save files. Contains all sections: Character, Quests, Waypoints, Skills, Items, Corpses, MercItems, IronGolem, Demon (v103+).
 
-- **D2StashSave** (`Model/D2StashSave.cs`): Model for shared stash files. Contains a list of D2StashTab entries.
+- **D2StashSave** (`Model/D2StashSave.cs`): Model for shared stash files. Contains a list of D2StashTab entries. Each tab has a `StashTabType` (Normal, AdvancedStash, Chronicle) that determines its body content. Chronicle tabs track found set/unique/runeword items.
 
 - **Item** (`Model/Item.cs`): Complete item model with all properties. Handles both compact save format (quest items, gold, gems, runes) and complete format (equipment with stats).
 
@@ -39,7 +39,7 @@ dotnet test --logger "console;verbosity=detailed"
 The library uses embedded game data tables to parse items. For standard saves, no explicit external data is needed:
 
 ```csharp
-// Read/write using built-in embedded data (versions 96, 97, 99)
+// Read/write using built-in embedded data (versions 96, 97, 99, 105)
 var save = D2Save.Read(bytes);
 int written = save.Write(buffer);
 ```
@@ -58,7 +58,7 @@ var save = D2Save.Read(bytes, modData);
 int written = save.Write(buffer, modData);
 ```
 
-- **TxtFileExternalData.Default**: Shared default instance with embedded data for versions 96, 97, 99
+- **TxtFileExternalData.Default**: Shared default instance with embedded data for versions 96, 97, 99, 105
 - **IExternalData** (`Data/IExternalData.cs`): Interface for providing stat and item type information
 
 The external data provides:
@@ -71,6 +71,22 @@ The external data provides:
 The library uses `saveVersion` to distinguish formats:
 - **Version 96**: Original D2 LOD format (32-bit item codes, 7-bit strings, 10-bit item format)
 - **Version 97+**: D2R format (Huffman-encoded item codes, 8-bit strings, compact 3-bit item format, 4-field realm data)
+- **Version 100+**: Advanced stash category data, chronicle data (item find tracking)
+- **Version 103+**: DemonSection ("lf" magic) after IronGolem
+- **Version 104+**: New header format (403 bytes), Name moved from Character to PreviewData, expanded SaveTimes/Experiences arrays, GameMode field
+- **Version 105+**: Item quantity uses 1-bit presence flag for ALL items (not just stackable)
+
+### Shared Stash Tab Format
+
+Each stash tab has a 64-byte header: Magic(4) + StashFormat(4) + ItemFormat(4) + Gold(4) + Size(2) + Season(2) + TabType(1) + Reserved(43).
+
+- **StashFormat < 2**: TabType is forced to Normal on read (game ignores the byte). Chronicle tabs are skipped entirely on write.
+- **StashFormat >= 2**: TabType determines the tab body content:
+  - `Normal` (0): Items (JM section)
+  - `AdvancedStash` (1): Items with stackable support (JM section)
+  - `Chronicle` (2): Chronicle section (magic 0xC0EAEDC0) tracking found set/unique/runeword items
+
+The chronicle tab writer in the game has a size calculation bug (`add ax, 40h` at 0x140311e98) that adds 64 bytes of stale buffer data to the tab size. The reader ignores these bytes. The library preserves them in `ChronicleSection.TrailingData` for byte-exact round-trip.
 
 ### Item Serialization
 
@@ -90,7 +106,7 @@ When writing: `raw_value = (semantic_value >> ValShift) + SaveAdd`
 
 ## Version Conversion
 
-The library supports converting between 1.14 (version 96) and D2R (version 97+) formats via `D2Save.Write(buffer, targetVersion)`.
+The library supports converting between formats via `D2Save.Write(buffer, targetVersion)`. Handles three boundaries: v96↔v97+ (1.14↔D2R), v<=103↔v104+ (old↔new header), and v<=104↔v105+ (item quantity format).
 
 Key conversion logic in `D2Save.PrepareForVersion()`:
 
@@ -111,7 +127,7 @@ Key conversion logic in `D2Save.PrepareForVersion()`:
 
 ## Mod Compatibility
 
-- **TrailingData**: `D2Save.TrailingData` captures any bytes after the IronGolem section. These are preserved during round-trip for mod compatibility.
+- **TrailingData**: `D2Save.TrailingData` captures any bytes after the last known section (IronGolem or Demon). These are preserved during round-trip for mod compatibility.
 - **TxtFileExternalData**: Load mod-specific .txt files for custom items/stats by providing a directory with version subdirectories.
 - Files with missing sections (e.g., Expansion flag set but no MercItems/IronGolem) will fail to parse.
 
@@ -132,10 +148,43 @@ Each section defines a `Magic` constant used for validation. Useful for debuggin
 | MercItemsSection | "jf" (0x666A) | `6A 66` |
 | IronGolemSection | "kf" (0x666B) | `6B 66` |
 | Item (v96 only) | "JM" (0x4D4A) | `4A 4D` |
+| DemonSection (v103+) | "lf" (0x666C) | `6C 66` |
+| D2StashTab header | 0xAA55AA55 | `55 AA 55 AA` |
+| ChronicleSection | 0xC0EAEDC0 | `C0 ED EA C0` |
+
+## Overlay API
+
+The overlay API (`D2SaveOverlay.cs`) provides zero-copy, blittable struct access to the fixed-size header sections of save files via `MemoryMarshal.AsRef`. This allows direct read/write of header fields without parsing the full save.
+
+Two layout structs exist for different save versions:
+
+- **`D2SaveLayout`** (765 bytes): For v<=103 saves. Character section includes 16-byte Name field and 144-byte PreviewData.
+- **`D2SaveLayoutV104`** (833 bytes): For v>=104 saves. Character section removes Name (now in PreviewData) and expands PreviewData to 228 bytes (+68 bytes total).
+
+```csharp
+var data = File.ReadAllBytes("save.d2s");
+
+// Check version first, then use the appropriate layout
+uint version = BitConverter.ToUInt32(data, 4);
+if (version >= 104)
+{
+    ref var overlay = ref D2SaveLayoutV104.From(data);
+    overlay.Character.Level = 99;
+    D2SaveLayoutV104.UpdateChecksum(data);
+}
+else
+{
+    ref var overlay = ref D2SaveLayout.From(data);
+    overlay.Character.Level = 99;
+    D2SaveLayout.UpdateChecksum(data);
+}
+```
+
+Both layouts provide a `Name` property that handles version-aware name access, `From()` for validation, and `UpdateChecksum()` for recalculating the checksum after modifications. Using the wrong layout for a version throws `InvalidDataException`.
 
 ## Testing
 
-All tests use `TxtFileExternalData.Default` which provides embedded stat/item info for versions 96, 97, and 99. For modded saves, use a custom `TxtFileExternalData` instance loaded from mod-specific .txt files.
+All tests use `TxtFileExternalData.Default` which provides embedded stat/item info for versions 96, 97, 99, and 105. For modded saves, use a custom `TxtFileExternalData` instance loaded from mod-specific .txt files.
 
 Round-trip tests verify that read -> write produces identical bytes.
 
@@ -145,6 +194,7 @@ Resources are organized by save version:
 - `Resources/96/` - D2 1.14 format saves (version 96)
 - `Resources/97/` - D2R format saves (version 97)
 - `Resources/99/` - D2R 1.5+ format saves (version 99)
+- `Resources/105/` - D2R latest format saves (version 105) with new header and item format
 - `Resources/Modded/` - Modded saves with custom .txt files in `Txt/99/`
 
 ### Running Specific Test Groups

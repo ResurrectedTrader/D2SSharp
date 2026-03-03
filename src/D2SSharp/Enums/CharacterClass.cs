@@ -11,5 +11,6 @@ public enum CharacterClass : byte
     Paladin = 3,
     Barbarian = 4,
     Druid = 5,
-    Assassin = 6
+    Assassin = 6,
+    Warlock = 7
 }

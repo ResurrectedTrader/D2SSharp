@@ -26,7 +26,8 @@ public partial class SkillsSection
         96,   // Paladin
         126,  // Barbarian
         221,  // Druid
-        251   // Assassin
+        251,  // Assassin
+        373   // Warlock
     ];
 
     /// <summary>The character class this skills section belongs to.</summary>

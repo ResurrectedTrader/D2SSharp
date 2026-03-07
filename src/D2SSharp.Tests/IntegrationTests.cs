@@ -490,6 +490,45 @@ public class IntegrationTests
     }
 
     /// <summary>
+    /// Tests that expansion sections (MercItems, IronGolem) survive v99→v105→v99 conversion.
+    /// The v104+ format moves the Expansion flag from CharacterFlags to GameVersion;
+    /// the reader/writer must use GameVersion for v104+ to avoid losing expansion sections.
+    /// </summary>
+    [Fact]
+    public void Convert_99_To_105_PreservesExpansionSections()
+    {
+        var data = File.ReadAllBytes(Path.Combine("Resources", "99", "Roka.d2s"));
+        var original = D2Save.Read(data);
+
+        Assert.True(original.Character.Flags.HasFlag(Enums.CharacterFlags.Expansion), "Source save should be expansion");
+        Assert.NotNull(original.MercItems);
+        Assert.NotNull(original.IronGolem);
+        _output.WriteLine($"Original v{original.Version}: Expansion={original.Character.Flags.HasFlag(Enums.CharacterFlags.Expansion)}, MercItems={original.MercItems != null}, IronGolem={original.IronGolem != null}");
+
+        // Convert to v105
+        var buffer105 = new byte[data.Length * 2];
+        int written105 = original.Write(buffer105, targetVersion: 105);
+
+        // Read back — must still have expansion sections
+        var save105 = D2Save.Read(buffer105.AsSpan(0, written105));
+        Assert.Equal(Enums.GameVersion.Expansion, save105.Character.Preview.GameVersion);
+        Assert.NotNull(save105.MercItems);
+        Assert.NotNull(save105.IronGolem);
+        _output.WriteLine($"v105: GameVersion={save105.Character.Preview.GameVersion}, MercItems={save105.MercItems != null}, IronGolem={save105.IronGolem != null}");
+
+        // Convert back to v99
+        var buffer99 = new byte[written105 * 2];
+        int written99 = save105.Write(buffer99, targetVersion: 99);
+
+        // Read back — must still have expansion sections and flag restored
+        var restored = D2Save.Read(buffer99.AsSpan(0, written99));
+        Assert.True(restored.Character.Flags.HasFlag(Enums.CharacterFlags.Expansion), "Restored save should have Expansion flag");
+        Assert.NotNull(restored.MercItems);
+        Assert.NotNull(restored.IronGolem);
+        _output.WriteLine($"Restored v{restored.Version}: Expansion={restored.Character.Flags.HasFlag(Enums.CharacterFlags.Expansion)}, MercItems={restored.MercItems != null}, IronGolem={restored.IronGolem != null}");
+    }
+
+    /// <summary>
     /// Tests round-trip for the modern v105 shared stash file with chronicle and advanced stash tabs.
     /// </summary>
     [Fact]

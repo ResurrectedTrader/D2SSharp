@@ -12,8 +12,8 @@ public partial class D2Save
     /// <summary>File magic value: 0xAA55AA55</summary>
     public const uint Magic = 0xAA55AA55;
 
-    /// <summary>Current save version (96 for 1.10+).</summary>
-    public const uint CurrentVersion = 96;
+    /// <summary>Current save version (105 for D2R 3.x).</summary>
+    public const uint CurrentVersion = 105;
 
     /// <summary>Save file version.</summary>
     public uint Version { get; set; } = CurrentVersion;
@@ -104,7 +104,7 @@ public partial class D2Save
         save.Corpses = CorpseSection.Read(ref reader, externalData, save.Version);
 
         // Expansion-only sections
-        if (save.Character.Flags.HasFlag(CharacterFlags.Expansion))
+        if (save.IsExpansion(save.Version))
         {
             save.MercItems = MercItemsSection.Read(ref reader, externalData, save.Character.MercData.HasMerc, save.Version);
             save.IronGolem = IronGolemSection.Read(ref reader, externalData, save.Version);
@@ -171,7 +171,7 @@ public partial class D2Save
         Corpses.Write(ref writer, externalData, Version);
 
         // Expansion-only sections
-        if (Character.Flags.HasFlag(CharacterFlags.Expansion))
+        if (IsExpansion(Version))
         {
             (MercItems ?? new MercItemsSection()).Write(ref writer, externalData, Character.MercData.HasMerc, Version);
             (IronGolem ?? new IronGolemSection()).Write(ref writer, externalData, Version);
@@ -227,7 +227,7 @@ public partial class D2Save
         }
 
         // Expansion sections
-        if (Character.Flags.HasFlag(CharacterFlags.Expansion))
+        if (IsExpansion(Version))
         {
             // Merc items
             size += 4 + CountItemsRecursive(MercItems?.Items) * 200;
@@ -282,6 +282,13 @@ public partial class D2Save
     {
         return ChecksumCalculator.Verify(data);
     }
+
+    /// <summary>
+    /// Returns true if this save is an expansion save, checking GameVersion for v104+ or CharacterFlags for older versions.
+    /// </summary>
+    private bool IsExpansion(uint version) => version >= 104
+        ? Character.Preview.GameVersion > GameVersion.Classic
+        : Character.Flags.HasFlag(CharacterFlags.Expansion);
 
     /// <summary>
     /// Prepares the save data for writing to a specific version format.
@@ -381,10 +388,11 @@ public partial class D2Save
         }
 
         // GuildEmblemColor: keep low byte (uint -> byte)
-        Character.Preview.GuildEmblemColor = Character.Preview.GuildEmblemColor & 0xFF;
+        Character.Preview.GuildEmblemColor &= 0xFF;
 
         // GameVersion: derive from CharacterFlags
         Character.Preview.GameVersion = Character.Flags.HasFlag(CharacterFlags.Expansion) ? GameVersion.Expansion : GameVersion.Classic;
+        Character.Flags &= ~CharacterFlags.Expansion;
 
         // SaveTimes/Experiences: slots 0-1 already populated, 2-5 remain zero (default)
     }
@@ -400,6 +408,11 @@ public partial class D2Save
             Character.Name = Character.Preview.Name.Length > 15
                 ? Character.Preview.Name[..15]
                 : Character.Preview.Name;
+        }
+
+        if (Character.Preview.GameVersion > GameVersion.Classic)
+        {
+            Character.Flags |= CharacterFlags.Expansion;
         }
 
         // GuildEmblemColor: byte -> uint (zero-extend, already correct)

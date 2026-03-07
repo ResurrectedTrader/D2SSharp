@@ -131,7 +131,7 @@ if (version >= 104)
     // Name always lives in Preview for v104+
     Console.WriteLine($"Name: {overlay.Name}");
     Console.WriteLine($"Level: {overlay.Character.Level}");
-    Console.WriteLine($"GameMode: {overlay.Character.Preview.GameMode}");
+    Console.WriteLine($"GameVersion: {overlay.Character.Preview.GameVersion}");
 
     // v104+ exposes 6 save time slots and 6 experience slots
     Console.WriteLine($"SaveTimes[0]: {overlay.Character.Preview.SaveTimes[0]}");
@@ -179,7 +179,7 @@ The overlay API only covers the fixed-size header sections (765 bytes for v<=103
 |---------|-----------------|
 | Header | Version, FileSize, Checksum |
 | Character | Name, Level, Class, Flags, MercData, Hotkeys, Appearance |
-| Preview | PreviewItems, SaveTimes, Experiences, GameMode (v104+) |
+| Preview | PreviewItems, SaveTimes, Experiences, GameVersion (v104+) |
 | Quests | All quest flags for all difficulties |
 | Waypoints | All waypoint flags for all difficulties |
 | PlayerIntro | NPC/Quest intro flags |
@@ -195,7 +195,7 @@ The overlay API only covers the fixed-size header sections (765 bytes for v<=103
 | 98-99 | D2R 2.8 | Huffman-encoded item codes, 8-bit strings |
 | 100-102 | D2R 3.0 | Advanced stash tab types, chronicle data, item find tracking |
 | 103 | D2R 3.0 | DemonSection ("lf" magic) for summoned creature persistence |
-| 104 | D2R 3.0 | New header layout (833 bytes), Name moved to PreviewData, GameMode field |
+| 104 | D2R 3.0 | New header layout (833 bytes), Name moved to PreviewData, GameVersion field |
 | 105 | D2R 3.0 | Item quantity uses 1-bit presence flag for all items |
 
 ## Version Conversion
@@ -240,7 +240,7 @@ The library handles the following format differences automatically:
 | Field | Conversion |
 |-------|------------|
 | `Character.Name` | Removed in v104+; name is only in `Character.Preview.Name` |
-| `PreviewData` | Expands from 144 to 228 bytes: `SaveTimes[6]`, `Experiences[6]`, `GameMode` |
+| `PreviewData` | Expands from 144 to 228 bytes: `SaveTimes[6]`, `Experiences[6]`, `GameVersion` |
 | `DemonSection` | Added in v103+; initialized empty when upgrading from earlier versions |
 
 #### v<=104 ↔ v105+ (Item Format)

@@ -12,7 +12,7 @@ namespace D2SSharp.Model;
 /// Two layouts exist:
 /// v&lt;=103 (144 bytes): ExpansionSaveTime(8) ClassicSaveTime(8) GuildEmblemColor(4)
 ///     ExpansionExperience(4) ClassicExperience(4) PreviewItems×4(48) Name(60) Unk1(8)
-/// v>=104 (228 bytes): SaveTimes×6(48) Experiences×6(24) GuildEmblemColor(1) GameMode(1)
+/// v>=104 (228 bytes): SaveTimes×6(48) Experiences×6(24) GuildEmblemColor(1) GameVersion(1)
 ///     Padding(2) PreviewItems×4(48) Name(96) Unk1(8)
 /// </remarks>
 public partial class PreviewData
@@ -26,10 +26,10 @@ public partial class PreviewData
     /// <summary>Guild emblem background color index.</summary>
     public uint GuildEmblemColor { get; set; }
 
-    /// <summary>Game mode (v>=104 only, serialized as byte).</summary>
-    public GameMode GameMode { get; set; }
+    /// <summary>Game version (v>=104 only, serialized as byte).</summary>
+    public GameVersion GameVersion { get; set; }
 
-    /// <summary>Padding bytes after GameMode (v>=104 only).</summary>
+    /// <summary>Padding bytes after GameVersion (v>=104 only).</summary>
     public ushort PreviewPadding { get; set; }
 
     /// <summary>Preview data for the item equipped in the left hand slot.</summary>
@@ -96,9 +96,9 @@ public partial class PreviewData
             for (int i = 0; i < 6; i++)
                 data.Experiences[i] = reader.ReadUInt32();
 
-            // GuildEmblemColor as byte, GameMode as byte, Padding as ushort
+            // GuildEmblemColor as byte, GameVersion as byte, Padding as ushort
             data.GuildEmblemColor = reader.ReadByte();
-            data.GameMode = (GameMode)reader.ReadByte();
+            data.GameVersion = (GameVersion)reader.ReadByte();
             data.PreviewPadding = reader.ReadUInt16();
         }
         else
@@ -136,9 +136,9 @@ public partial class PreviewData
             for (int i = 0; i < 6; i++)
                 writer.WriteUInt32(Experiences[i]);
 
-            // GuildEmblemColor as byte, GameMode as byte, Padding as ushort
+            // GuildEmblemColor as byte, GameVersion as byte, Padding as ushort
             writer.WriteByte((byte)GuildEmblemColor);
-            writer.WriteByte((byte)GameMode);
+            writer.WriteByte((byte)GameVersion);
             writer.WriteUInt16(PreviewPadding);
         }
         else

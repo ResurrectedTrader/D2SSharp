@@ -2,7 +2,7 @@ namespace D2SSharp.Enums;
 
 /// <summary>
 /// Stash tab type (StashFormat >= 2).
-/// Determines what the tab body contains and which game mode can access it.
+/// Determines what the tab body contains and which game version can access it.
 /// </summary>
 public enum StashTabType : byte
 {

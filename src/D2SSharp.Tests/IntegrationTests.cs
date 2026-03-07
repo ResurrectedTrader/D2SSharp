@@ -407,7 +407,7 @@ public class IntegrationTests
         var data = File.ReadAllBytes(Path.Combine("Resources", "105", "ChaosSC.d2s"));
         var save = D2Save.Read(data);
 
-        Assert.Equal(Enums.GameMode.ReignOfTheWarlock, save.Character.Preview.GameMode);
+        Assert.Equal(Enums.GameVersion.ReignOfTheWarlock, save.Character.Preview.GameVersion);
         Assert.Equal(Enums.CharacterClass.Warlock, save.Character.Class);
         Assert.NotNull(save.Demon);
         Assert.True(save.Demon.HasDemon);

@@ -232,7 +232,7 @@ public unsafe struct CharacterLayout
 
 /// <summary>
 /// Preview data layout for v>=104 saves (228 bytes within Character section).
-/// v104+ expands to 6 save times, 6 experiences, GameMode byte, and 96-byte name.
+/// v104+ expands to 6 save times, 6 experiences, GameVersion byte, and 96-byte name.
 /// </summary>
 [StructLayout(LayoutKind.Explicit, Size = Size)]
 public unsafe struct PreviewDataLayoutV104
@@ -242,7 +242,7 @@ public unsafe struct PreviewDataLayoutV104
     [FieldOffset(0x00)] private fixed ulong _saveTimes[6];
     [FieldOffset(0x30)] private fixed uint _experiences[6];
     [FieldOffset(0x48)] public byte GuildEmblemColor;
-    [FieldOffset(0x49)] public GameMode GameMode;
+    [FieldOffset(0x49)] public GameVersion GameVersion;
     [FieldOffset(0x4A)] public ushort PreviewPadding;
     [FieldOffset(0x4C)] public PreviewItemLayout LeftHand;
     [FieldOffset(0x58)] public PreviewItemLayout RightHand;

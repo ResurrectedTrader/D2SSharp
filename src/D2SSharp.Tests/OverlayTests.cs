@@ -285,7 +285,7 @@ public class OverlayTests
         // Preview data - v104+ specific fields
         Assert.Equal(parsed.Character.Preview.Unk1, overlay.Character.Preview.Unk1);
         Assert.Equal((byte)parsed.Character.Preview.GuildEmblemColor, overlay.Character.Preview.GuildEmblemColor);
-        Assert.Equal(parsed.Character.Preview.GameMode, overlay.Character.Preview.GameMode);
+        Assert.Equal(parsed.Character.Preview.GameVersion, overlay.Character.Preview.GameVersion);
         Assert.Equal(parsed.Character.Preview.PreviewPadding, overlay.Character.Preview.PreviewPadding);
 
         // Save times (6 slots)
@@ -390,8 +390,8 @@ public class OverlayTests
         var parsed = D2Save.Read(data);
         ref var overlay = ref D2SaveLayoutV104.From(data);
 
-        // GameMode
-        Assert.Equal(parsed.Character.Preview.GameMode, overlay.Character.Preview.GameMode);
+        // GameVersion
+        Assert.Equal(parsed.Character.Preview.GameVersion, overlay.Character.Preview.GameVersion);
 
         // SaveTimes[6]
         for (int i = 0; i < 6; i++)

@@ -1,9 +1,9 @@
 namespace D2SSharp.Enums;
 
 /// <summary>
-/// Game mode for D2R version 104+ saves.
+/// Game version for D2R version 104+ saves.
 /// </summary>
-public enum GameMode : byte
+public enum GameVersion : byte
 {
     None = 0,
     Classic = 1,

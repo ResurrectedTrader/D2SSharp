@@ -73,7 +73,7 @@ The library uses `saveVersion` to distinguish formats:
 - **Version 97+**: D2R format (Huffman-encoded item codes, 8-bit strings, compact 3-bit item format, 4-field realm data)
 - **Version 100+**: Advanced stash category data, chronicle data (item find tracking)
 - **Version 103+**: DemonSection ("lf" magic) after IronGolem
-- **Version 104+**: New header format (403 bytes), Name moved from Character to PreviewData, expanded SaveTimes/Experiences arrays, GameMode field
+- **Version 104+**: New header format (403 bytes), Name moved from Character to PreviewData, expanded SaveTimes/Experiences arrays, GameVersion field
 - **Version 105+**: Item quantity uses 1-bit presence flag for ALL items (not just stackable)
 
 ### Shared Stash Tab Format

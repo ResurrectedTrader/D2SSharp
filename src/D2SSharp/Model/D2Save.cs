@@ -110,7 +110,7 @@ public partial class D2Save
             save.IronGolem = IronGolemSection.Read(ref reader, externalData, save.Version);
 
             // Try to read demon section (v>=103, optional)
-            if (save.Character.Preview.GameMode == GameMode.ReignOfTheWarlock)
+            if (save.Character.Preview.GameVersion == GameVersion.ReignOfTheWarlock)
                 save.Demon = DemonSection.TryRead(ref reader, externalData, save.Version);
         }
 
@@ -177,7 +177,7 @@ public partial class D2Save
             (IronGolem ?? new IronGolemSection()).Write(ref writer, externalData, Version);
 
             // Write demon section if present
-            if (Character.Preview.GameMode == GameMode.ReignOfTheWarlock)
+            if (Character.Preview.GameVersion == GameVersion.ReignOfTheWarlock)
                 Demon?.Write(ref writer, externalData, Version);
         }
 
@@ -240,7 +240,7 @@ public partial class D2Save
             }
 
             // Demon section
-            if (Character.Preview.GameMode == GameMode.ReignOfTheWarlock && Demon != null)
+            if (Character.Preview.GameVersion == GameVersion.ReignOfTheWarlock && Demon != null)
             {
                 size += 6; // header
                 if (Demon.DemonData != null)
@@ -383,8 +383,8 @@ public partial class D2Save
         // GuildEmblemColor: keep low byte (uint -> byte)
         Character.Preview.GuildEmblemColor = Character.Preview.GuildEmblemColor & 0xFF;
 
-        // GameMode: derive from CharacterFlags
-        Character.Preview.GameMode = Character.Flags.HasFlag(CharacterFlags.Expansion) ? GameMode.Expansion : GameMode.Classic;
+        // GameVersion: derive from CharacterFlags
+        Character.Preview.GameVersion = Character.Flags.HasFlag(CharacterFlags.Expansion) ? GameVersion.Expansion : GameVersion.Classic;
 
         // SaveTimes/Experiences: slots 0-1 already populated, 2-5 remain zero (default)
     }

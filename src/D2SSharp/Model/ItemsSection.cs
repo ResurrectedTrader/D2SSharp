@@ -39,6 +39,27 @@ public partial class ItemsSection : List<Item>
     }
 
     /// <summary>
+    /// Calculates an estimated buffer size for this items section.
+    /// Uses 200 bytes per item (including socketed items) as a conservative estimate.
+    /// </summary>
+    public int EstimateSize()
+    {
+        return 4 + CountRecursive(this) * 200;
+
+        static int CountRecursive(IEnumerable<Item?> items)
+        {
+            int count = 0;
+            foreach (var item in items)
+            {
+                if (item == null) continue;
+                count++;
+                count += CountRecursive(item.Sockets);
+            }
+            return count;
+        }
+    }
+
+    /// <summary>
     /// Writes an items section to a BitWriter.
     /// </summary>
     /// <param name="writer">The bit writer.</param>

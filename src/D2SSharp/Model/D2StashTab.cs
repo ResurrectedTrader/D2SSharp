@@ -89,6 +89,45 @@ public partial class D2StashTab
     }
 
     /// <summary>
+    /// Calculates an estimated buffer size for writing this tab.
+    /// Returns a conservative estimate that should be large enough.
+    /// </summary>
+    public int EstimateSize()
+    {
+        // Header is always 64 bytes
+        int size = (int)HeaderSize;
+
+        if (TabType == StashTabType.Chronicle && Chronicle != null)
+        {
+            // Magic(4) + Version(2) + 3 counts(6) + Reserved(8) + entries(10 each) + trailing
+            size += 4 + 2 + 6 + 8;
+            size += (Chronicle.SetEntries.Count + Chronicle.UniqueEntries.Count + Chronicle.RunewordEntries.Count) * 10;
+            size += Chronicle.TrailingData.Length;
+        }
+        else
+        {
+            size += Items.EstimateSize();
+        }
+
+        // Add 20% buffer for safety
+        return (int)(size * 1.2);
+    }
+
+    /// <summary>
+    /// Writes this stash tab to a new byte array.
+    /// </summary>
+    /// <param name="externalData">External game data for writing items. Uses built-in data if null.</param>
+    /// <param name="targetVersion">Optional target version for format conversion.</param>
+    /// <returns>The serialized stash tab bytes.</returns>
+    public byte[] ToBytes(IExternalData? externalData = null, uint? targetVersion = null)
+    {
+        byte[] buffer = new byte[EstimateSize()];
+        var writer = new BitWriter(buffer);
+        Write(ref writer, externalData ?? TxtFileExternalData.Default, targetVersion);
+        return buffer.AsSpan(0, writer.BytesWritten).ToArray();
+    }
+
+    /// <summary>
     /// Writes a stash tab to a BitWriter.
     /// </summary>
     /// <param name="writer">The bit writer.</param>

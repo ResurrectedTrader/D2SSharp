@@ -88,6 +88,9 @@ save.Stats.SetStat(StatId.StashGold, 2500000);
 save.Character.Level = 99;
 
 // Write back to file
+File.WriteAllBytes("MyCharacter.d2s", save.ToBytes());
+
+// Or write to a pre-allocated buffer for zero-copy scenarios
 byte[] buffer = new byte[save.EstimateSize()];
 int bytesWritten = save.Write(buffer);
 File.WriteAllBytes("MyCharacter.d2s", buffer.AsSpan(0, bytesWritten).ToArray());
@@ -258,9 +261,7 @@ The library supports converting saves between formats by specifying a target ver
 var save = D2Save.Read(File.ReadAllBytes("old_character.d2s"));
 
 // Write as latest D2R format (version 105)
-byte[] buffer = new byte[save.EstimateSize()];
-int written = save.Write(buffer, targetVersion: 105);
-File.WriteAllBytes("new_character.d2s", buffer.AsSpan(0, written).ToArray());
+File.WriteAllBytes("new_character.d2s", save.ToBytes(targetVersion: 105));
 ```
 
 ### Conversion Details

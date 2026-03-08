@@ -126,6 +126,19 @@ public partial class D2Save
     }
 
     /// <summary>
+    /// Writes a save file to a new byte array.
+    /// </summary>
+    /// <param name="externalData">External game data for writing stats/items. Uses built-in data if null.</param>
+    /// <param name="targetVersion">Optional target version for format conversion.</param>
+    /// <returns>The serialized save file bytes.</returns>
+    public byte[] ToBytes(IExternalData? externalData = null, uint? targetVersion = null)
+    {
+        byte[] buffer = new byte[EstimateSize()];
+        int bytesWritten = Write(buffer, externalData ?? TxtFileExternalData.Default, targetVersion);
+        return buffer.AsSpan(0, bytesWritten).ToArray();
+    }
+
+    /// <summary>
     /// Writes a save file to a byte span using the default external data.
     /// </summary>
     /// <param name="buffer">The buffer to write to (must be large enough).</param>
@@ -215,29 +228,26 @@ public partial class D2Save
         // Skills: 2 + numSkills
         size += 2 + Character.NumSkills;
 
-        // Items: very variable, estimate based on item count including socketed items
-        // Average item is ~50-200 bytes
-        size += 4 + CountItemsRecursive(Items) * 200;
+        // Items
+        size += Items.EstimateSize();
 
         // Corpse: header + corpses with items
         size += 4;
         foreach (var corpse in Corpses)
         {
-            size += 12 + CountItemsRecursive(corpse.Items) * 200;
+            size += 12 + corpse.Items.EstimateSize();
         }
 
         // Expansion sections
         if (IsExpansion(Version))
         {
-            // Merc items
-            size += 4 + CountItemsRecursive(MercItems?.Items) * 200;
+            // Merc items: magic(2) + items section
+            size += 2 + (MercItems?.Items ?? new ItemsSection()).EstimateSize();
 
             // Iron golem
             size += 3;
             if (IronGolem?.GolemItem != null)
-            {
-                size += CountItemsRecursive([IronGolem.GolemItem]) * 200;
-            }
+                size += 200; // Single item estimate
 
             // Demon section
             if (Character.Preview.GameVersion == GameVersion.ReignOfTheWarlock && Demon != null)
@@ -256,23 +266,6 @@ public partial class D2Save
 
         // Add 20% buffer for safety
         return (int)(size * 1.2);
-    }
-
-    /// <summary>
-    /// Counts items recursively, including socketed items.
-    /// </summary>
-    private static int CountItemsRecursive(IEnumerable<Item?>? items)
-    {
-        if (items == null) return 0;
-
-        int count = 0;
-        foreach (var item in items)
-        {
-            if (item == null) continue;
-            count++; // Count this item
-            count += CountItemsRecursive(item.Sockets); // Count socketed items
-        }
-        return count;
     }
 
     /// <summary>

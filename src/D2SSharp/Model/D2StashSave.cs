@@ -46,6 +46,34 @@ public partial class D2StashSave : List<D2StashTab>
     }
 
     /// <summary>
+    /// Calculates an estimated buffer size for writing all tabs.
+    /// Returns a conservative estimate that should be large enough.
+    /// </summary>
+    public int EstimateSize()
+    {
+        int size = 0;
+        foreach (var tab in this)
+        {
+            size += tab.EstimateSize();
+        }
+        return size;
+    }
+
+    /// <summary>
+    /// Writes all stash tabs to a new byte array.
+    /// </summary>
+    /// <param name="externalData">External game data for writing items. Uses built-in data if null.</param>
+    /// <param name="targetVersion">Optional target version for format conversion.</param>
+    /// <returns>The serialized stash save bytes.</returns>
+    public byte[] ToBytes(IExternalData? externalData = null, uint? targetVersion = null)
+    {
+        byte[] buffer = new byte[EstimateSize()];
+        var writer = new BitWriter(buffer);
+        Write(ref writer, externalData ?? TxtFileExternalData.Default, targetVersion);
+        return buffer.AsSpan(0, writer.BytesWritten).ToArray();
+    }
+
+    /// <summary>
     /// Writes all stash tabs to a BitWriter using the default external data.
     /// </summary>
     /// <param name="writer">The bit writer.</param>

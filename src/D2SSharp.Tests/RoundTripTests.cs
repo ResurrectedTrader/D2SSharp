@@ -77,8 +77,8 @@ public class RoundTripTests
         item.Quality = ItemQuality.Magic;
         item.Flags |= ItemFlags.Identified;
         item.QualityData = new MagicQualityData { PrefixId = 100, SuffixId = 50 };
-        item.Stats.Add(new Stat(StatId.FireResist, 0, 20)); // fire resist
-        item.Stats.Add(new Stat(StatId.IncreasedAttackSpeed, 0, 10)); // IAS
+        item.Stats.Add(new Stat { Id = StatId.FireResist, Value = 20 }); // fire resist
+        item.Stats.Add(new Stat { Id = StatId.IncreasedAttackSpeed, Value = 10 }); // IAS
         AssertItemRoundTrip(item);
     }
 
@@ -98,8 +98,8 @@ public class RoundTripTests
             Prefixes = [100, 0, 200],
             Suffixes = [50, 75, 0]
         };
-        item.Stats.Add(new Stat(StatId.FireResist, 0, 30));
-        item.Stats.Add(new Stat(StatId.LightningResist, 0, 25));
+        item.Stats.Add(new Stat { Id = StatId.FireResist, Value = 30 });
+        item.Stats.Add(new Stat { Id = StatId.LightningResist, Value = 25 });
         AssertItemRoundTrip(item);
     }
 
@@ -115,9 +115,9 @@ public class RoundTripTests
         item.QualityData = new MagicQualityData { PrefixId = 100, SuffixId = 0 };
 
         // Cold damage is a paired stat: coldmindam triggers coldmaxdam and coldlength
-        item.Stats.Add(new Stat(StatId.ColdMinDamage, 0, 5));
-        item.Stats.Add(new Stat(StatId.ColdMaxDamage, 0, 10));
-        item.Stats.Add(new Stat(StatId.ColdLength, 0, 50));
+        item.Stats.Add(new Stat { Id = StatId.ColdMinDamage, Value = 5 });
+        item.Stats.Add(new Stat { Id = StatId.ColdMaxDamage, Value = 10 });
+        item.Stats.Add(new Stat { Id = StatId.ColdLength, Value = 50 });
 
         AssertItemRoundTrip(item);
     }
@@ -134,9 +134,9 @@ public class RoundTripTests
         item.QualityData = new MagicQualityData { PrefixId = 150, SuffixId = 0 };
 
         // Poison damage is a paired stat
-        item.Stats.Add(new Stat(StatId.PoisonMinDamage, 0, 10));
-        item.Stats.Add(new Stat(StatId.PoisonMaxDamage, 0, 20));
-        item.Stats.Add(new Stat(StatId.PoisonLength, 0, 100));
+        item.Stats.Add(new Stat { Id = StatId.PoisonMinDamage, Value = 10 });
+        item.Stats.Add(new Stat { Id = StatId.PoisonMaxDamage, Value = 20 });
+        item.Stats.Add(new Stat { Id = StatId.PoisonLength, Value = 100 });
 
         AssertItemRoundTrip(item);
     }
@@ -178,10 +178,10 @@ public class RoundTripTests
         // Runeword stats
         item.RunewordStats =
         [
-            new Stat(StatId.FireResist, 0, 35),
-            new Stat(StatId.LightningResist, 0, 35),
-            new Stat(StatId.ColdResist, 0, 35),
-            new Stat(StatId.PoisonResist, 0, 35)
+            new Stat { Id = StatId.FireResist, Value = 35 },
+            new Stat { Id = StatId.LightningResist, Value = 35 },
+            new Stat { Id = StatId.ColdResist, Value = 35 },
+            new Stat { Id = StatId.PoisonResist, Value = 35 }
         ];
 
         AssertItemRoundTrip(item);
@@ -239,11 +239,11 @@ public class RoundTripTests
         item.SetItemMask = 0b00101; // Bits 0 and 2 set
 
         // Main stats
-        item.Stats.Add(new Stat(StatId.FireResist, 0, 15));
+        item.Stats.Add(new Stat { Id = StatId.FireResist, Value = 15 });
 
         // Set bonus lists (for bits 0 and 2)
-        item.SetBonusStats.Add([new Stat(StatId.LightningResist, 0, 10)]);
-        item.SetBonusStats.Add([new Stat(StatId.ColdResist, 0, 10)]);
+        item.SetBonusStats.Add([new Stat { Id = StatId.LightningResist, Value = 10 }]);
+        item.SetBonusStats.Add([new Stat { Id = StatId.ColdResist, Value = 10 }]);
 
         AssertItemRoundTrip(item);
     }
@@ -483,7 +483,7 @@ public class RoundTripTests
         {
             StatId statId = statIds[random.Next(statIds.Length)];
             int value = random.Next(1, 50);
-            item.Stats.Add(new Stat(statId, 0, value));
+            item.Stats.Add(new Stat { Id = statId, Value = value });
         }
 
         // Occasionally add realm data (old format: 2 x uint32)

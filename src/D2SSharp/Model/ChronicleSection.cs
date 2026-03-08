@@ -108,7 +108,7 @@ public partial class ChronicleSection
         uint itemId = reader.ReadUInt32();
         ushort source = reader.ReadUInt16();
         uint timestamp = reader.ReadUInt32();
-        return new ChronicleEntry(itemId, source, timestamp);
+        return new ChronicleEntry { ItemId = itemId, Source = source, Timestamp = timestamp };
     }
 
     private static void WriteEntry(ref BitWriter writer, ChronicleEntry entry)
@@ -122,7 +122,14 @@ public partial class ChronicleSection
 /// <summary>
 /// A single chronicle entry tracking a found item.
 /// </summary>
-/// <param name="ItemId">items.txt row index for set/unique items; runeword string index for runewords.</param>
-/// <param name="Source">Source identifier. Non-zero for set/unique items, 0 for runewords.</param>
-/// <param name="Timestamp">When the chronicle entry was created.</param>
-public readonly record struct ChronicleEntry(uint ItemId, ushort Source, uint Timestamp);
+public record struct ChronicleEntry
+{
+    /// <summary>items.txt row index for set/unique items; runeword string index for runewords.</summary>
+    public uint ItemId { get; set; }
+
+    /// <summary>Source identifier. Non-zero for set/unique items, 0 for runewords.</summary>
+    public ushort Source { get; set; }
+
+    /// <summary>When the chronicle entry was created.</summary>
+    public uint Timestamp { get; set; }
+}

@@ -243,29 +243,29 @@ public class SizeEstimationTests
             Stats =
             [
                 // 4 attributes (displays as "+X to all attributes")
-                new Stat(StatId.Strength, 0, 20),
-                new Stat(StatId.Dexterity, 0, 20),
-                new Stat(StatId.Vitality, 0, 20),
-                new Stat(StatId.Energy, 0, 20),
+                new Stat { Id = StatId.Strength, Value = 20 },
+                new Stat { Id = StatId.Dexterity, Value = 20 },
+                new Stat { Id = StatId.Vitality, Value = 20 },
+                new Stat { Id = StatId.Energy, Value = 20 },
                 // 4 resists (displays as "+X% to all resistances")
-                new Stat(StatId.FireResist, 0, 30),
-                new Stat(StatId.LightningResist, 0, 30),
-                new Stat(StatId.ColdResist, 0, 30),
-                new Stat(StatId.PoisonResist, 0, 30),
+                new Stat { Id = StatId.FireResist, Value = 30 },
+                new Stat { Id = StatId.LightningResist, Value = 30 },
+                new Stat { Id = StatId.ColdResist, Value = 30 },
+                new Stat { Id = StatId.PoisonResist, Value = 30 },
                 // Fire damage (displays as "+X-Y fire damage")
-                new Stat(StatId.FireMinDamage, 0, 10),
-                new Stat(StatId.FireMaxDamage, 0, 20),
+                new Stat { Id = StatId.FireMinDamage, Value = 10 },
+                new Stat { Id = StatId.FireMaxDamage, Value = 20 },
                 // Lightning damage (displays as "+X-Y lightning damage")
-                new Stat(StatId.LightningMinDamage, 0, 1),
-                new Stat(StatId.LightningMaxDamage, 0, 30),
+                new Stat { Id = StatId.LightningMinDamage, Value = 1 },
+                new Stat { Id = StatId.LightningMaxDamage, Value = 30 },
                 // Cold damage (displays as "+X-Y cold damage")
-                new Stat(StatId.ColdMinDamage, 0, 10),
-                new Stat(StatId.ColdMaxDamage, 0, 20),
-                new Stat(StatId.ColdLength, 0, 100),
+                new Stat { Id = StatId.ColdMinDamage, Value = 10 },
+                new Stat { Id = StatId.ColdMaxDamage, Value = 20 },
+                new Stat { Id = StatId.ColdLength, Value = 100 },
                 // Poison damage (displays as "+X poison damage over Y seconds")
-                new Stat(StatId.PoisonMinDamage, 0, 50),
-                new Stat(StatId.PoisonMaxDamage, 0, 50),
-                new Stat(StatId.PoisonLength, 0, 150)
+                new Stat { Id = StatId.PoisonMinDamage, Value = 50 },
+                new Stat { Id = StatId.PoisonMaxDamage, Value = 50 },
+                new Stat { Id = StatId.PoisonLength, Value = 150 }
             ]
         };
     }
@@ -300,29 +300,29 @@ public class SizeEstimationTests
             Stats =
             [
                 // 4 attributes (displays as "+X to all attributes")
-                new Stat(StatId.Strength, 0, 20),
-                new Stat(StatId.Dexterity, 0, 20),
-                new Stat(StatId.Vitality, 0, 20),
-                new Stat(StatId.Energy, 0, 20),
+                new Stat { Id = StatId.Strength, Value = 20 },
+                new Stat { Id = StatId.Dexterity, Value = 20 },
+                new Stat { Id = StatId.Vitality, Value = 20 },
+                new Stat { Id = StatId.Energy, Value = 20 },
                 // 4 resists (displays as "+X% to all resistances")
-                new Stat(StatId.FireResist, 0, 30),
-                new Stat(StatId.LightningResist, 0, 30),
-                new Stat(StatId.ColdResist, 0, 30),
-                new Stat(StatId.PoisonResist, 0, 30),
+                new Stat { Id = StatId.FireResist, Value = 30 },
+                new Stat { Id = StatId.LightningResist, Value = 30 },
+                new Stat { Id = StatId.ColdResist, Value = 30 },
+                new Stat { Id = StatId.PoisonResist, Value = 30 },
                 // Fire damage (displays as "+X-Y fire damage")
-                new Stat(StatId.FireMinDamage, 0, 10),
-                new Stat(StatId.FireMaxDamage, 0, 20),
+                new Stat { Id = StatId.FireMinDamage, Value = 10 },
+                new Stat { Id = StatId.FireMaxDamage, Value = 20 },
                 // Lightning damage (displays as "+X-Y lightning damage")
-                new Stat(StatId.LightningMinDamage, 0, 1),
-                new Stat(StatId.LightningMaxDamage, 0, 30),
+                new Stat { Id = StatId.LightningMinDamage, Value = 1 },
+                new Stat { Id = StatId.LightningMaxDamage, Value = 30 },
                 // Cold damage (displays as "+X-Y cold damage")
-                new Stat(StatId.ColdMinDamage, 0, 10),
-                new Stat(StatId.ColdMaxDamage, 0, 20),
-                new Stat(StatId.ColdLength, 0, 100),
+                new Stat { Id = StatId.ColdMinDamage, Value = 10 },
+                new Stat { Id = StatId.ColdMaxDamage, Value = 20 },
+                new Stat { Id = StatId.ColdLength, Value = 100 },
                 // Poison damage (displays as "+X poison damage over Y seconds")
-                new Stat(StatId.PoisonMinDamage, 0, 50),
-                new Stat(StatId.PoisonMaxDamage, 0, 50),
-                new Stat(StatId.PoisonLength, 0, 150)
+                new Stat { Id = StatId.PoisonMinDamage, Value = 50 },
+                new Stat { Id = StatId.PoisonMaxDamage, Value = 50 },
+                new Stat { Id = StatId.PoisonLength, Value = 150 }
             ],
             Sockets =
             [
@@ -359,29 +359,29 @@ public class SizeEstimationTests
             Stats =
             [
                 // 4 attributes (displays as "+X to all attributes")
-                new Stat(StatId.Strength, 0, 15),
-                new Stat(StatId.Dexterity, 0, 15),
-                new Stat(StatId.Vitality, 0, 15),
-                new Stat(StatId.Energy, 0, 15),
+                new Stat { Id = StatId.Strength, Value = 15 },
+                new Stat { Id = StatId.Dexterity, Value = 15 },
+                new Stat { Id = StatId.Vitality, Value = 15 },
+                new Stat { Id = StatId.Energy, Value = 15 },
                 // 4 resists (displays as "+X% to all resistances")
-                new Stat(StatId.FireResist, 0, 30),
-                new Stat(StatId.LightningResist, 0, 30),
-                new Stat(StatId.ColdResist, 0, 30),
-                new Stat(StatId.PoisonResist, 0, 30),
+                new Stat { Id = StatId.FireResist, Value = 30 },
+                new Stat { Id = StatId.LightningResist, Value = 30 },
+                new Stat { Id = StatId.ColdResist, Value = 30 },
+                new Stat { Id = StatId.PoisonResist, Value = 30 },
                 // Fire damage (displays as "+X-Y fire damage")
-                new Stat(StatId.FireMinDamage, 0, 5),
-                new Stat(StatId.FireMaxDamage, 0, 10),
+                new Stat { Id = StatId.FireMinDamage, Value = 5 },
+                new Stat { Id = StatId.FireMaxDamage, Value = 10 },
                 // Lightning damage (displays as "+X-Y lightning damage")
-                new Stat(StatId.LightningMinDamage, 0, 1),
-                new Stat(StatId.LightningMaxDamage, 0, 15),
+                new Stat { Id = StatId.LightningMinDamage, Value = 1 },
+                new Stat { Id = StatId.LightningMaxDamage, Value = 15 },
                 // Cold damage (displays as "+X-Y cold damage")
-                new Stat(StatId.ColdMinDamage, 0, 5),
-                new Stat(StatId.ColdMaxDamage, 0, 10),
-                new Stat(StatId.ColdLength, 0, 50),
+                new Stat { Id = StatId.ColdMinDamage, Value = 5 },
+                new Stat { Id = StatId.ColdMaxDamage, Value = 10 },
+                new Stat { Id = StatId.ColdLength, Value = 50 },
                 // Poison damage (displays as "+X poison damage over Y seconds")
-                new Stat(StatId.PoisonMinDamage, 0, 25),
-                new Stat(StatId.PoisonMaxDamage, 0, 25),
-                new Stat(StatId.PoisonLength, 0, 75)
+                new Stat { Id = StatId.PoisonMinDamage, Value = 25 },
+                new Stat { Id = StatId.PoisonMaxDamage, Value = 25 },
+                new Stat { Id = StatId.PoisonLength, Value = 75 }
             ]
         };
     }

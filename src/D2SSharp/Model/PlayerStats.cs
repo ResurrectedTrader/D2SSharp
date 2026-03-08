@@ -29,11 +29,11 @@ public partial class PlayerStats : List<Stat>
         var index = FindIndex(s => s.Id == statId);
         if (index >= 0)
         {
-            this[index] = new Stat(statId, layer, value);
+            this[index] = new Stat { Id = statId, Layer = layer, Value = value };
         }
         else
         {
-            Add(new Stat(statId, layer, value));
+            Add(new Stat { Id = statId, Layer = layer, Value = value });
         }
     }
 
@@ -77,7 +77,7 @@ public partial class PlayerStats : List<Stat>
                 value = reader.ReadBits(statInfo.CsvBits);
             }
 
-            stats.Add(new Stat(statId, layer, value));
+            stats.Add(new Stat { Id = statId, Layer = layer, Value = value });
         }
 
         // Align to byte boundary after reading stats

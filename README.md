@@ -54,6 +54,7 @@ dotnet build
 ### Reading a Character Save
 
 ```csharp
+using D2SSharp.Enums;
 using D2SSharp.Model;
 
 // Read save file (uses built-in game data)
@@ -62,8 +63,12 @@ D2Save save = D2Save.Read(saveBytes);
 
 // Access character info
 Console.WriteLine($"Character: {save.Character.Preview.Name}");
-Console.WriteLine($"Level: {save.Stats.Level}");
+Console.WriteLine($"Level: {save.Character.Level}");
 Console.WriteLine($"Class: {save.Character.Class}");
+
+// Access player stats
+Console.WriteLine($"Strength: {save.Stats.GetStat(StatId.Strength)}");
+Console.WriteLine($"Stash Gold: {save.Stats.GetStat(StatId.StashGold)}");
 
 // Iterate items
 foreach (var item in save.Items)
@@ -75,14 +80,60 @@ foreach (var item in save.Items)
 ### Modifying and Saving
 
 ```csharp
-// Modify stats
-save.Stats.Strength = 200;
-save.Stats.GoldInStash = 2500000;
+// Modify player stats
+save.Stats.SetStat(StatId.Strength, 200);
+save.Stats.SetStat(StatId.StashGold, 2500000);
+
+// Modify character fields directly
+save.Character.Level = 99;
 
 // Write back to file
 byte[] buffer = new byte[save.EstimateSize()];
 int bytesWritten = save.Write(buffer);
 File.WriteAllBytes("MyCharacter.d2s", buffer.AsSpan(0, bytesWritten).ToArray());
+```
+
+### Working with Items
+
+```csharp
+// Access item stats
+foreach (var item in save.Items)
+{
+    // Item properties
+    Console.WriteLine($"{item.ItemCodeString}: Level {item.ItemLevel}, Quality {item.Quality}");
+
+    // Item stats (complete items only)
+    foreach (var stat in item.Stats)
+    {
+        Console.WriteLine($"  {stat.Id} = {stat.Value}");
+    }
+
+    // Stats are mutable
+    var fireStat = item.Stats.FirstOrDefault(s => s.Id == StatId.FireResist);
+    if (fireStat != null)
+        fireStat.Value = 50;
+
+    // Add new stats
+    item.Stats.Add(new Stat { Id = StatId.MagicFind, Value = 25 });
+
+    // Socketed items
+    foreach (var socket in item.Sockets)
+    {
+        Console.WriteLine($"  Socket: {socket?.ItemCodeString}");
+    }
+}
+```
+
+### Working with Skills
+
+```csharp
+// Skills are indexed 0-29 within each class
+// Get/set skill levels by index
+save.Skills[0] = 20;  // Max out first skill
+
+// Map between skill index and actual skill ID
+int skillId = save.Skills.GetSkillId(0);     // Index -> skill ID
+int index = save.Skills.GetSkillIndex(skillId); // Skill ID -> index
 ```
 
 ### Reading Shared Stash

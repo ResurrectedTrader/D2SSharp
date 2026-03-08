@@ -265,7 +265,7 @@ public partial class DemonData
             // Demon stats always use 32-bit raw values
             long value = statReader.ReadBits(32);
 
-            stats.Add(new Stat(statId, layer, value));
+            stats.Add(new Stat { Id = statId, Layer = layer, Value = value });
         }
 
         return stats;

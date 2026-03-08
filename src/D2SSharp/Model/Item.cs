@@ -295,7 +295,7 @@ public partial class Item
 
         // Socketed items count
         var socketedItemCount = (int)reader.ReadBits(3);
-        Sockets = [..Enumerable.Range(0, socketedItemCount).Select(_ => new Item())];
+        Sockets = [.. Enumerable.Range(0, socketedItemCount).Select(_ => new Item())];
 
         // Item seed (bServer=true for save files, always present)
         ItemSeed = reader.ReadUInt32();
@@ -520,7 +520,7 @@ public partial class Item
             // C++: value = (raw - SaveAdd) << ValShift
             int rawValue = (int)reader.ReadBits(info.SaveBits) - info.SaveAdd;
             long value = (long)rawValue << info.ValShift;
-            stats.Add(new Stat(statId, layer, value));
+            stats.Add(new Stat { Id = statId, Layer = layer, Value = value });
 
             // Handle paired stats - read additional stats that follow without their own ID
             var pairedStats = statId.GetPairedStats();
@@ -531,13 +531,13 @@ public partial class Item
                 // C++: value = (raw - SaveAdd) << ValShift
                 int pairedRaw = (int)reader.ReadBits(pairedInfo.SaveBits) - pairedInfo.SaveAdd;
                 long pairedValue = (long)pairedRaw << pairedInfo.ValShift;
-                stats.Add(new Stat(pairedStatId, 0, pairedValue));
+                stats.Add(new Stat { Id = pairedStatId, Value = pairedValue });
             }
 
             // C++: After reading poison damage, sets STAT_POISON_COUNT = 1
             if (statId == StatId.PoisonMinDamage)
             {
-                stats.Add(new Stat(StatId.PoisonCount, 0, 1));
+                stats.Add(new Stat { Id = StatId.PoisonCount, Value = 1 });
             }
         }
 
@@ -1123,7 +1123,7 @@ public partial class Item
         {
             uint gameAccountId = reader.ReadUInt32();
             uint characterId = reader.ReadUInt32();
-            ChronicleRecipients.Add(new CharacterIdentity(gameAccountId, characterId));
+            ChronicleRecipients.Add(new CharacterIdentity { GameAccountId = gameAccountId, CharacterId = characterId });
         }
     }
 

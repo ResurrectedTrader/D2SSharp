@@ -6,7 +6,14 @@ namespace D2SSharp.Model;
 /// <summary>
 /// A single stat (used for both player stats and item stats).
 /// </summary>
-/// <param name="Id">Stat ID from ItemStatCost.txt</param>
-/// <param name="Layer">Layer/parameter (skill ID, etc.)</param>
-/// <param name="Value">Stat value</param>
-public partial record class Stat(StatId Id, int Layer, long Value);
+public partial record class Stat
+{
+    /// <summary>Stat ID from ItemStatCost.txt</summary>
+    public StatId Id { get; set; }
+
+    /// <summary>Layer/parameter (skill ID, etc.). Defaults to 0.</summary>
+    public int Layer { get; set; } = 0;
+
+    /// <summary>Stat value</summary>
+    public long Value { get; set; }
+}

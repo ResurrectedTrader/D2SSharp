@@ -596,24 +596,10 @@ public struct D2SaveLayout
     }
 
     /// <summary>
-    /// Gets a reference to the layout from a byte array.
-    /// Throws InvalidDataException if magic values are invalid or version is >= 104.
-    /// For v104+ saves, use <see cref="D2SaveLayoutV104.From(byte[])"/> instead.
-    /// </summary>
-    public static ref D2SaveLayout From(byte[] data)
-        => ref From(data.AsSpan());
-
-    /// <summary>
     /// Updates the checksum in the provided data buffer.
     /// </summary>
     public static void UpdateChecksum(Span<byte> data)
         => ChecksumCalculator.Update(data);
-
-    /// <summary>
-    /// Updates the checksum in the provided data buffer.
-    /// </summary>
-    public static void UpdateChecksum(byte[] data)
-        => ChecksumCalculator.Update(data.AsSpan());
 }
 
 /// <summary>
@@ -666,21 +652,44 @@ public struct D2SaveLayoutV104
     }
 
     /// <summary>
-    /// Gets a reference to the layout from a byte array.
-    /// Throws InvalidDataException if magic values are invalid or version is &lt; 104.
-    /// </summary>
-    public static ref D2SaveLayoutV104 From(byte[] data)
-        => ref From(data.AsSpan());
-
-    /// <summary>
     /// Updates the checksum in the provided data buffer.
     /// </summary>
     public static void UpdateChecksum(Span<byte> data)
         => ChecksumCalculator.Update(data);
+}
+
+/// <summary>
+/// Blittable layout for the fixed 64-byte header of a shared stash tab.
+/// Provides zero-copy access to tab header fields without parsing items.
+/// </summary>
+[StructLayout(LayoutKind.Explicit, Size = Size)]
+public unsafe struct D2StashTabLayout
+{
+    /// <summary>Size of the stash tab header in bytes.</summary>
+    public const int Size = 64;
+
+    [FieldOffset(0)] public uint Magic;
+    [FieldOffset(4)] public uint StashFormat;
+    [FieldOffset(8)] public uint ItemFormat;
+    [FieldOffset(12)] public uint Gold;
+    [FieldOffset(16)] public ushort TabSize;
+    [FieldOffset(18)] public ushort Season;
+    [FieldOffset(20)] public StashTabType TabType;
+    [FieldOffset(21)] private fixed byte _reserved[43];
+
+    private readonly bool IsValid => Magic == D2StashTab.Magic;
 
     /// <summary>
-    /// Updates the checksum in the provided data buffer.
+    /// Gets a reference to the layout from a byte span at the given offset.
     /// </summary>
-    public static void UpdateChecksum(byte[] data)
-        => ChecksumCalculator.Update(data.AsSpan());
+    public static ref D2StashTabLayout From(Span<byte> data, int offset = 0)
+    {
+        if (data.Length - offset < Size)
+            throw new InvalidDataException($"Data too small for stash tab header: {data.Length - offset} bytes, need {Size}.");
+        ref var layout = ref MemoryMarshal.AsRef<D2StashTabLayout>(data[offset..]);
+        if (!layout.IsValid)
+            throw new InvalidDataException($"Invalid stash tab magic: 0x{layout.Magic:X8}, expected 0x{D2StashTab.Magic:X8}");
+        return ref layout;
+    }
+
 }

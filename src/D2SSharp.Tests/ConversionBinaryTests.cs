@@ -205,7 +205,7 @@ public class ConversionBinaryTests
         return differences;
     }
 
-    private List<(string Name, int ByteOffset)> ParseSectionPositions(byte[] data, uint version)
+    private List<(string Name, int ByteOffset)> ParseSectionPositions(ReadOnlySpan<byte> data, uint version)
     {
         var positions = new List<(string Name, int ByteOffset)>();
         var reader = new BitReader(data);

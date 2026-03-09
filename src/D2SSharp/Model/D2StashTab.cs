@@ -43,6 +43,25 @@ public partial class D2StashTab
     public ChronicleSection? Chronicle { get; set; }
 
     /// <summary>
+    /// Reads a single stash tab from a byte span using the default external data.
+    /// </summary>
+    /// <param name="data">The stash tab data.</param>
+    /// <returns>The parsed stash tab.</returns>
+    public static D2StashTab Read(ReadOnlySpan<byte> data) => Read(data, TxtFileExternalData.Default);
+
+    /// <summary>
+    /// Reads a single stash tab from a byte span.
+    /// </summary>
+    /// <param name="data">The stash tab data.</param>
+    /// <param name="externalData">External game data for parsing items.</param>
+    /// <returns>The parsed stash tab.</returns>
+    public static D2StashTab Read(ReadOnlySpan<byte> data, IExternalData externalData)
+    {
+        var reader = new BitReader(data);
+        return Read(ref reader, externalData);
+    }
+
+    /// <summary>
     /// Reads a single stash tab from a BitReader.
     /// </summary>
     /// <param name="reader">The bit reader.</param>

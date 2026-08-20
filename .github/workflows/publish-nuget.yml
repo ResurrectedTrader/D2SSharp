@@ -22,6 +22,7 @@ env:
 
 permissions:
   contents: write
+  id-token: write  # required for NuGet trusted publishing (OIDC)
 
 jobs:
   build-test-publish:
@@ -94,8 +95,15 @@ jobs:
       - name: Pack
         run: dotnet pack src/D2SSharp/D2SSharp.csproj --configuration Release --no-build -p:PackageVersion=${{ steps.version.outputs.version }} --output ./nupkg
 
+      # Requested immediately before the push: the issued key is only valid for 1 hour.
+      - name: NuGet login (OIDC -> short-lived API key)
+        uses: NuGet/login@v1
+        id: nuget-login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
       - name: Push to NuGet
-        run: dotnet nuget push ./nupkg/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: dotnet nuget push ./nupkg/*.nupkg --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
 
       - name: Create git tag
         run: |

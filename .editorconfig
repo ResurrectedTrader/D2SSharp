@@ -1,0 +1,5 @@
+root = true
+
+[*.cs]
+# Model classes are intentionally declared partial
+resharper_partial_type_with_single_part_highlighting = none

@@ -15,12 +15,15 @@ public class ConversionReflectiveTests
 {
     private readonly ITestOutputHelper _output;
 
-    // Properties to skip in reflective comparison
+    // Property paths to skip in reflective comparison
     private readonly HashSet<string> _ignoredPaths =
     [
-        "Checksum",  // Differs due to item ordering
-        "Items",     // Compared separately by position
+        "Save.Checksum", // Differs due to item ordering
+        "Save.Items",    // Compared separately by position
     ];
+
+    // Whether nested item sections ignore BodyLocation for stored items
+    private bool _ignoreStoredBodyLocation;
 
     public ConversionReflectiveTests(ITestOutputHelper output)
     {
@@ -72,7 +75,7 @@ public class ConversionReflectiveTests
 
         // Item-by-item comparison with position matching
         _output.WriteLine($"");
-        var itemDifferences = CompareItemsByPosition(expectedSave.Items, convertedSave.Items);
+        var itemDifferences = CompareItemsByPosition(expectedSave.Items, convertedSave.Items, "Save.Items", _ignoreStoredBodyLocation);
 
         var totalDifferences = modelDifferences + itemDifferences;
         _output.WriteLine($"");
@@ -100,6 +103,9 @@ public class ConversionReflectiveTests
         var newSave = D2Save.Read(newData);
         var expectedSave = D2Save.Read(expectedData);
 
+        // D2R doesn't preserve BodyLocation for stored items
+        _ignoreStoredBodyLocation = true;
+
         _output.WriteLine($"");
         _output.WriteLine($"Source: {newSave.Character.Name}, Level {newSave.Character.Level}, Version {newSave.Version}, Items: {newSave.Items.Count}");
         _output.WriteLine($"Expected: {expectedSave.Character.Name}, Level {expectedSave.Character.Level}, Version {expectedSave.Version}, Items: {expectedSave.Items.Count}");
@@ -126,7 +132,7 @@ public class ConversionReflectiveTests
 
         // Item-by-item comparison with position matching (ignore BodyLocation for stored items - D2R doesn't preserve it)
         _output.WriteLine($"");
-        var itemDifferences = CompareItemsByPosition(expectedSave.Items, convertedSave.Items, ignoreStoredBodyLocation: true);
+        var itemDifferences = CompareItemsByPosition(expectedSave.Items, convertedSave.Items, "Save.Items", _ignoreStoredBodyLocation);
 
         var totalDifferences = modelDifferences + itemDifferences;
         _output.WriteLine($"");
@@ -145,7 +151,7 @@ public class ConversionReflectiveTests
     private int CompareObjects(object? expected, object? converted, string path)
     {
         // Skip ignored paths
-        if (_ignoredPaths.Any(p => path.EndsWith(p)))
+        if (_ignoredPaths.Contains(path))
             return 0;
 
         // Handle nulls
@@ -188,18 +194,17 @@ public class ConversionReflectiveTests
             return CompareArrays((Array)expected, (Array)converted, path);
         }
 
+        // Item sections are matched by position rather than by index
+        // (must precede the IList check, since ItemsSection is a List<Item>)
+        if (expected is ItemsSection expectedItems && converted is ItemsSection convertedItems)
+        {
+            return CompareItemsByPosition(expectedItems, convertedItems, path, _ignoreStoredBodyLocation);
+        }
+
         // Handle collections (List, etc.)
         if (expected is IList expectedList && converted is IList convertedList)
         {
             return CompareLists(expectedList, convertedList, path);
-        }
-
-        // Handle ItemsSection specially (has Count and indexer)
-        if (expected is ItemsSection && converted is ItemsSection)
-        {
-            // Skip index-based comparison entirely - use position-based matching instead
-            // Count difference will be shown in the position-based summary
-            return 0;
         }
 
         // Handle complex objects
@@ -319,9 +324,9 @@ public class ConversionReflectiveTests
 
     #region Item Position Matching
 
-    private int CompareItemsByPosition(ItemsSection expected, ItemsSection converted, bool ignoreStoredBodyLocation = false)
+    private int CompareItemsByPosition(ItemsSection expected, ItemsSection converted, string path, bool ignoreStoredBodyLocation)
     {
-        _output.WriteLine($"=== ITEM COMPARISON BY POSITION ===");
+        _output.WriteLine($"=== ITEM COMPARISON BY POSITION: {path} ===");
         _output.WriteLine($"Expected: {expected.Count} items, Converted: {converted.Count} items");
         if (ignoreStoredBodyLocation)
             _output.WriteLine($"(Ignoring BodyLocation differences for stored items)");

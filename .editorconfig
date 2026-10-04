@@ -3,3 +3,7 @@ root = true
 [*.cs]
 # Model classes are intentionally declared partial
 resharper_partial_type_with_single_part_highlighting = none
+
+# Explicit types for built-in and simple types are fine
+resharper_suggest_var_or_type_built_in_types_highlighting = none
+resharper_suggest_var_or_type_simple_types_highlighting = none

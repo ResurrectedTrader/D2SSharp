@@ -18,17 +18,31 @@ public partial class D2StashTab
     /// <summary>Stash format.</summary>
     public uint StashFormat { get; set; }
 
-    /// <summary>Item format in the stash.</summary>
-    public uint ItemFormat { get; set; }
+    /// <summary>Save version used to serialize the items in this tab (same as the .d2s save version).</summary>
+    public uint SaveVersion { get; set; }
 
     /// <summary>Gold amount stored in the stash tab.</summary>
     public uint Gold { get; set; }
 
-    /// <summary>Season number the stash belongs to (0 for non-seasonal).</summary>
+    /// <summary>Season number the stash belongs to (create_season stat, 0 for non-seasonal).</summary>
     public ushort Season { get; set; }
 
-    /// <summary>Reserved data/padding (43 bytes after StashTabType).</summary>
-    public byte[] Reserved { get; set; } = new byte[43];
+    /// <summary>Padding after StashTabType (3 bytes, always zero).</summary>
+    public byte[] Padding21 { get; set; } = new byte[3];
+
+    /// <summary>
+    /// Opaque withdraw-only tab data (20 bytes at header offset 24).
+    /// When the first uint32 is non-zero the game only allows taking items out of the tab,
+    /// and deletes the tab on load once it holds no gold and no items.
+    /// The game never creates this data itself, it only preserves it on save.
+    /// </summary>
+    public byte[] WithdrawOnlyData { get; set; } = new byte[20];
+
+    /// <summary>Padding at the end of the header (20 bytes, always zero).</summary>
+    public byte[] Padding44 { get; set; } = new byte[20];
+
+    /// <summary>Whether the tab is withdraw-only (items can be taken out but not put in).</summary>
+    public bool IsWithdrawOnly => BitConverter.ToUInt32(WithdrawOnlyData, 0) != 0;
 
     /// <summary>
     /// Stash tab type (StashFormat >= 2 only).
@@ -77,12 +91,14 @@ public partial class D2StashTab
             throw new InvalidDataException($"Invalid stash tab magic: 0x{magic:X8}, expected 0x{Magic:X8}");
 
         tab.StashFormat = reader.ReadUInt32();
-        tab.ItemFormat = reader.ReadUInt32();
+        tab.SaveVersion = reader.ReadUInt32();
         tab.Gold = reader.ReadUInt32();
         ushort size = reader.ReadUInt16(); // Size field (not stored, used for validation)
         tab.Season = reader.ReadUInt16();
         tab.TabType = (StashTabType)reader.ReadByte();
-        reader.ReadBytes(tab.Reserved);
+        reader.ReadBytes(tab.Padding21);
+        reader.ReadBytes(tab.WithdrawOnlyData);
+        reader.ReadBytes(tab.Padding44);
 
         // Game forces tabType=0 for StashFormat < 2
         if (tab.StashFormat < 2)
@@ -97,7 +113,7 @@ public partial class D2StashTab
                 break;
 
             default: // Normal and AdvancedStash
-                tab.Items = ItemsSection.Read(ref reader, externalData, tab.ItemFormat);
+                tab.Items = ItemsSection.Read(ref reader, externalData, tab.SaveVersion);
                 break;
         }
 
@@ -154,13 +170,13 @@ public partial class D2StashTab
     /// <param name="targetVersion">Optional target version for format conversion. If null, uses current Version.</param>
     public void Write(ref BitWriter writer, IExternalData externalData, uint? targetVersion = null)
     {
-        uint writeVersion = targetVersion ?? ItemFormat;
+        uint writeVersion = targetVersion ?? SaveVersion;
 
         // Prepare for version conversion if needed (mutates data for new format)
-        PrepareForVersion(ItemFormat, writeVersion);
+        PrepareForVersion(SaveVersion, writeVersion);
 
         // Update Version permanently (data is now in the new format)
-        ItemFormat = writeVersion;
+        SaveVersion = writeVersion;
 
         // Chronicle tabs don't exist in StashFormat < 2, skip entirely
         if (TabType == StashTabType.Chronicle && StashFormat < 2)
@@ -170,7 +186,7 @@ public partial class D2StashTab
 
         writer.WriteUInt32(Magic);
         writer.WriteUInt32(StashFormat);
-        writer.WriteUInt32(ItemFormat);
+        writer.WriteUInt32(SaveVersion);
         writer.WriteUInt32(Gold);
 
         // Write placeholder for size, will update at end
@@ -178,7 +194,9 @@ public partial class D2StashTab
         writer.WriteUInt16(0);
         writer.WriteUInt16(Season);
         writer.WriteByte((byte)TabType);
-        writer.WriteBytes(Reserved);
+        writer.WriteBytes(Padding21);
+        writer.WriteBytes(WithdrawOnlyData);
+        writer.WriteBytes(Padding44);
 
         switch (TabType)
         {

@@ -435,7 +435,7 @@ public class IntegrationTests
         for (int t = 0; t < stash.Count; t++)
         {
             var tab = stash[t];
-            _output.WriteLine($"  Tab[{t}]: ItemFormat={tab.ItemFormat} StashFormat={tab.StashFormat} items={tab.Items.Count}");
+            _output.WriteLine($"  Tab[{t}]: SaveVersion={tab.SaveVersion} StashFormat={tab.StashFormat} items={tab.Items.Count}");
             foreach (var item in tab.Items)
                 _output.WriteLine($"    {item.ItemCodeString} quality={item.Quality} flags=0x{(uint)item.Flags:X8}");
         }
@@ -544,7 +544,7 @@ public class IntegrationTests
         for (int t = 0; t < stash.Count; t++)
         {
             var tab = stash[t];
-            _output.WriteLine($"  Tab[{t}]: ItemFormat={tab.ItemFormat} StashFormat={tab.StashFormat} TabType={tab.TabType} items={tab.Items.Count}");
+            _output.WriteLine($"  Tab[{t}]: SaveVersion={tab.SaveVersion} StashFormat={tab.StashFormat} TabType={tab.TabType} items={tab.Items.Count}");
         }
 
         // Verify tab types
@@ -602,7 +602,7 @@ public class IntegrationTests
         // Verify all tabs have v105 format and StashFormat 2
         foreach (var tab in stash105)
         {
-            Assert.Equal(105u, tab.ItemFormat);
+            Assert.Equal(105u, tab.SaveVersion);
             Assert.Equal(2u, tab.StashFormat);
         }
 

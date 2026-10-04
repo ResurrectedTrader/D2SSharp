@@ -380,11 +380,10 @@ public partial class D2Save
             Character.Name = "";
         }
 
-        // GuildEmblemColor: keep low byte (uint -> byte)
-        Character.Preview.GuildEmblemColor &= 0xFF;
-
-        // GameVersion: derive from CharacterFlags
-        Character.Preview.GameVersion = Character.Flags.HasFlag(CharacterFlags.Expansion) ? GameVersion.Expansion : GameVersion.Classic;
+        // GameVersion: same rule as the game's v<=103 reader, keep a valid stored value (1-3),
+        // otherwise derive it from CharacterFlags
+        if (Character.Preview.GameVersion is < GameVersion.Classic or > GameVersion.ReignOfTheWarlock)
+            Character.Preview.GameVersion = Character.Flags.HasFlag(CharacterFlags.Expansion) ? GameVersion.Expansion : GameVersion.Classic;
         Character.Flags &= ~CharacterFlags.Expansion;
 
         // SaveTimes/Experiences: slots 0-1 already populated, 2-5 remain zero (default)
@@ -407,8 +406,6 @@ public partial class D2Save
         {
             Character.Flags |= CharacterFlags.Expansion;
         }
-
-        // GuildEmblemColor: byte -> uint (zero-extend, already correct)
 
         // SaveTimes/Experiences: only [0] and [1] are used in old format
         // Zero out slots 2-5

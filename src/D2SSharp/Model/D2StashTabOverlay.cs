@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using D2SSharp.Enums;
 
@@ -15,12 +16,21 @@ public unsafe struct D2StashTabLayout
 
     [FieldOffset(0)] public uint Magic;
     [FieldOffset(4)] public uint StashFormat;
-    [FieldOffset(8)] public uint ItemFormat;
+    [FieldOffset(8)] public uint SaveVersion;
     [FieldOffset(12)] public uint Gold;
     [FieldOffset(16)] public ushort TabSize;
     [FieldOffset(18)] public ushort Season;
     [FieldOffset(20)] public StashTabType TabType;
-    [FieldOffset(21)] private fixed byte _reserved[43];
+    [FieldOffset(21)] private fixed byte _padding21[3];
+    [FieldOffset(24)] private fixed byte _withdrawOnlyData[20];
+    [FieldOffset(44)] private fixed byte _padding44[20];
+
+    /// <summary>Opaque withdraw-only tab data (20 bytes). See <see cref="D2StashTab.WithdrawOnlyData"/>.</summary>
+    public Span<byte> WithdrawOnlyData => MemoryMarshal.CreateSpan(ref _withdrawOnlyData[0], 20);
+
+    /// <summary>Whether the tab is withdraw-only (items can be taken out but not put in).</summary>
+    public readonly bool IsWithdrawOnly =>
+        MemoryMarshal.Read<uint>(MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in _withdrawOnlyData[0]), 4)) != 0;
 
     private readonly bool IsValid => Magic == D2StashTab.Magic;
 

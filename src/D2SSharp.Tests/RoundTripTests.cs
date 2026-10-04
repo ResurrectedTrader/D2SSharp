@@ -340,7 +340,7 @@ public class RoundTripTests
 
         var corpse = new Corpse
         {
-            Unknown = 1,
+            Unused = 1,
             X = 5000,
             Y = 5000,
             Items = [socketedArmor, CreateWeaponItem("axe ", maxDur: 30, dur: 25)]

@@ -62,8 +62,8 @@ public partial class CorpseSection : List<Corpse>
 /// </summary>
 public partial class Corpse
 {
-    /// <summary>Unknown/corpse ID.</summary>
-    public uint Unknown { get; set; }
+    /// <summary>Unused (the game never initializes it, so it holds stack garbage; ignored on load).</summary>
+    public uint Unused { get; set; }
 
     /// <summary>Corpse X position.</summary>
     public uint X { get; set; }
@@ -84,7 +84,7 @@ public partial class Corpse
     {
         var corpse = new Corpse
         {
-            Unknown = reader.ReadUInt32(),
+            Unused = reader.ReadUInt32(),
             X = reader.ReadUInt32(),
             Y = reader.ReadUInt32(),
             Items = ItemsSection.Read(ref reader, externalData, saveVersion)
@@ -101,7 +101,7 @@ public partial class Corpse
     /// <param name="saveVersion">Save file version (determines format: >96 uses D2R format).</param>
     public void Write(ref BitWriter writer, IExternalData externalData, uint saveVersion)
     {
-        writer.WriteUInt32(Unknown);
+        writer.WriteUInt32(Unused);
         writer.WriteUInt32(X);
         writer.WriteUInt32(Y);
         Items.Write(ref writer, externalData, saveVersion);

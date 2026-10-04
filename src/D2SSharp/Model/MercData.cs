@@ -7,7 +7,7 @@ namespace D2SSharp.Model;
 /// </summary>
 public partial class MercData
 {
-    /// <summary>Mercenary flags (bit 0 = dead).</summary>
+    /// <summary>Mercenary flags (only bit 16 = dead is used, all other bits are always zero).</summary>
     public uint Flags { get; set; }
 
     /// <summary>Mercenary random seed.</summary>

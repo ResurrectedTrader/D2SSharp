@@ -23,7 +23,7 @@ public partial class ChronicleSection
     /// <summary>Runeword chronicle entries.</summary>
     public List<ChronicleEntry> RunewordEntries { get; set; } = [];
 
-    /// <summary>Reserved bytes after the counts (8 bytes, typically zero).</summary>
+    /// <summary>Reserved bytes after the counts (8 bytes, always written as zero and never read by the game).</summary>
     public byte[] Reserved { get; set; } = new byte[8];
 
     /// <summary>
@@ -127,9 +127,15 @@ public record struct ChronicleEntry
     /// <summary>items.txt row index for set/unique items; runeword string index for runewords.</summary>
     public uint ItemId { get; set; }
 
-    /// <summary>Source identifier. Non-zero for set/unique items, 0 for runewords.</summary>
+    /// <summary>
+    /// String table ID of the name of whatever dropped the item (monster, superunique or object).
+    /// 0 for runewords. The game writes 0x6A5D for set/unique entries with an unknown spawner.
+    /// </summary>
     public ushort Source { get; set; }
 
-    /// <summary>When the chronicle entry was created.</summary>
+    /// <summary>When the item was found, in minutes since the Unix epoch (UTC).</summary>
     public uint Timestamp { get; set; }
+
+    /// <summary><see cref="Timestamp"/> as a UTC <see cref="DateTime"/>.</summary>
+    public readonly DateTime TimestampUtc => DateTime.UnixEpoch.AddMinutes(Timestamp);
 }

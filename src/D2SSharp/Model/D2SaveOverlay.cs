@@ -103,7 +103,9 @@ public unsafe struct PreviewDataLayout
 
     [FieldOffset(0)] public ulong ExpansionSaveTime;
     [FieldOffset(8)] public ulong ClassicSaveTime;
-    [FieldOffset(16)] public uint GuildEmblemColor;
+    [FieldOffset(16)] public byte GuildEmblemColor;
+    [FieldOffset(17)] public GameVersion GameVersion;
+    [FieldOffset(18)] public ushort PreviewPadding;
     [FieldOffset(20)] public uint ExpansionExperience;
     [FieldOffset(24)] public uint ClassicExperience;
     [FieldOffset(28)] public PreviewItemLayout LeftHand;
@@ -111,7 +113,7 @@ public unsafe struct PreviewDataLayout
     [FieldOffset(52)] public PreviewItemLayout Torso;
     [FieldOffset(64)] public PreviewItemLayout Head;
     [FieldOffset(76)] private fixed byte _name[60];
-    [FieldOffset(136)] public ulong Unk1;
+    [FieldOffset(136)] public ulong Reserved;
 
     /// <summary>Internal name field access for D2SaveLayout.Name property.</summary>
     internal string Name
@@ -262,7 +264,7 @@ public unsafe struct PreviewDataLayoutV104
     [FieldOffset(0x64)] public PreviewItemLayout Torso;
     [FieldOffset(0x70)] public PreviewItemLayout Head;
     [FieldOffset(0x7C)] private fixed byte _name[96];
-    [FieldOffset(0xDC)] public ulong Unk1;
+    [FieldOffset(0xDC)] public ulong Reserved;
 
     /// <summary>Save timestamps (6 slots, Windows FILETIME).</summary>
     public Span<ulong> SaveTimes => MemoryMarshal.CreateSpan(ref _saveTimes[0], 6);
@@ -441,15 +443,16 @@ public unsafe struct WaypointDifficultyLayout
 {
     private const int Size = 24;
 
-    [FieldOffset(0)] public ushort Header;
-    [FieldOffset(2)] private fixed byte _waypointBits[6];
-    [FieldOffset(8)] private fixed byte _reserved[16];
+    /// <summary>Waypoint record version (0x0102). The game resets all waypoints on load if it differs.</summary>
+    [FieldOffset(0)] public ushort Version;
+    [FieldOffset(2)] private fixed byte _waypointBits[14];
+    [FieldOffset(16)] private fixed byte _reserved[8];
 
-    /// <summary>Raw waypoint bits (6 bytes containing 39 waypoint bits + 9 padding).</summary>
-    public Span<byte> WaypointBits => MemoryMarshal.CreateSpan(ref _waypointBits[0], 6);
+    /// <summary>Raw waypoint bitfield (14 bytes, 112 bits; vanilla uses the first 39).</summary>
+    public Span<byte> WaypointBits => MemoryMarshal.CreateSpan(ref _waypointBits[0], 14);
 
-    /// <summary>Reserved/padding bytes (16 bytes).</summary>
-    public Span<byte> Reserved => MemoryMarshal.CreateSpan(ref _reserved[0], 16);
+    /// <summary>Reserved bytes (8 bytes, always written as zero and never read by the game).</summary>
+    public Span<byte> Reserved => MemoryMarshal.CreateSpan(ref _reserved[0], 8);
 
     /// <summary>Checks if a specific waypoint is activated by global index (0-38).</summary>
     public readonly bool IsWaypointActive(int waypointIndex)

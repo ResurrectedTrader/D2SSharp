@@ -80,15 +80,15 @@ public partial class WaypointSection
 
 /// <summary>
 /// Waypoint data for a single difficulty (24 bytes).
-/// Layout: ushort header + 39 waypoint bits + 9 padding bits + 8 bytes padding + 8 bytes reserved.
+/// Layout: ushort version + 112-bit waypoint bitfield (39 used in vanilla) + 8 bytes reserved.
 /// </summary>
 public partial class WaypointDifficultyData
 {
     /// <summary>Size per difficulty in bytes.</summary>
     public const int Size = 24;
 
-    /// <summary>Per-difficulty header (typically 0x0102).</summary>
-    public ushort Header { get; set; } = 0x0102;
+    /// <summary>Waypoint record version. The game writes 0x0102 and resets all waypoints on load if it differs.</summary>
+    public ushort Version { get; set; } = 0x0102;
 
     /// <summary>Act I waypoints (9 waypoints).</summary>
     public ActIWaypoints ActI { get; set; } = ActIWaypoints.RogueEncampment;
@@ -105,11 +105,14 @@ public partial class WaypointDifficultyData
     /// <summary>Act V waypoints (9 waypoints).</summary>
     public ActVWaypoints ActV { get; set; } = ActVWaypoints.None;
 
-    /// <summary>Padding bits after waypoints (9 bits).</summary>
-    public ushort Padding { get; set; }
+    /// <summary>Waypoint bits 39-47 (9 bits). Part of the game's 112-bit waypoint field, unused in vanilla.</summary>
+    public ushort ExtraWaypointBits { get; set; }
 
-    /// <summary>Reserved bytes (8 bytes).</summary>
-    public byte[] Reserved { get; set; } = new byte[16];
+    /// <summary>Waypoint bits 48-111 (8 bytes). Part of the game's 112-bit waypoint field, unused in vanilla.</summary>
+    public byte[] ExtraWaypointBytes { get; set; } = new byte[8];
+
+    /// <summary>Reserved bytes (8 bytes, always written as zero and never read by the game).</summary>
+    public byte[] Reserved { get; set; } = new byte[8];
 
     /// <summary>
     /// Checks if a specific waypoint is activated by global index (0-38).
@@ -170,7 +173,7 @@ public partial class WaypointDifficultyData
         var data = new WaypointDifficultyData();
 
         // Read header (2 bytes)
-        data.Header = reader.ReadUInt16();
+        data.Version = reader.ReadUInt16();
 
         // Read waypoint bits: 9 + 9 + 9 + 3 + 9 = 39 bits
         data.ActI = (ActIWaypoints)reader.ReadBits(9);
@@ -179,10 +182,11 @@ public partial class WaypointDifficultyData
         data.ActIV = (ActIVWaypoints)reader.ReadBits(3);
         data.ActV = (ActVWaypoints)reader.ReadBits(9);
 
-        // Read 9 padding bits to complete 48 bits (6 bytes)
-        data.Padding = (ushort)reader.ReadBits(9);
+        // Remaining waypoint bits: 9 bits to complete 48 bits (6 bytes), then 64 bits (8 bytes)
+        data.ExtraWaypointBits = (ushort)reader.ReadBits(9);
+        reader.ReadBytes(data.ExtraWaypointBytes);
 
-        // Read 16 bytes reserved (8 for padding, 8 reserved)
+        // 8 reserved bytes
         reader.ReadBytes(data.Reserved);
 
         return data;
@@ -194,7 +198,7 @@ public partial class WaypointDifficultyData
     public void Write(ref BitWriter writer)
     {
         // Write header (2 bytes)
-        writer.WriteUInt16(Header);
+        writer.WriteUInt16(Version);
 
         // Write waypoint bits: 9 + 9 + 9 + 3 + 9 = 39 bits
         writer.WriteBits((ushort)ActI, 9);
@@ -203,10 +207,11 @@ public partial class WaypointDifficultyData
         writer.WriteBits((byte)ActIV, 3);
         writer.WriteBits((ushort)ActV, 9);
 
-        // Write 9 padding bits to complete 48 bits (6 bytes)
-        writer.WriteBits(Padding, 9);
+        // Remaining waypoint bits: 9 bits to complete 48 bits (6 bytes), then 64 bits (8 bytes)
+        writer.WriteBits(ExtraWaypointBits, 9);
+        writer.WriteBytes(ExtraWaypointBytes);
 
-        // Write 16 bytes reserved (8 padding, 8 reserved)
+        // 8 reserved bytes
         writer.WriteBytes(Reserved);
     }
 }

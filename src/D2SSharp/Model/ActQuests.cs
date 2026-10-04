@@ -122,7 +122,8 @@ public partial class ActIIIQuests
 
 /// <summary>
 /// Act IV quests (8 slots × 2 bytes = 16 bytes).
-/// Only 4 actual quests, rest are unused padding.
+/// Only 4 actual quests; the last 3 slots hold gossip state for NPCs from other acts
+/// (quest record slots 29-31).
 /// </summary>
 public partial class ActIVQuests
 {
@@ -131,9 +132,15 @@ public partial class ActIVQuests
     public QuestFlags TerrorsEnd { get; set; }
     public QuestFlags Hellforge { get; set; }
     public QuestFlags Completion { get; set; }
-    public QuestFlags Reserved1 { get; set; }
-    public QuestFlags Reserved2 { get; set; }
-    public QuestFlags Reserved3 { get; set; }
+
+    /// <summary>Act I: Flavie's gossip about the Den of Evil (game quest A1Q7). Typically 0.</summary>
+    public QuestFlags FlavieGossip { get; set; }
+
+    /// <summary>Act II: guard gossip (game quest A2Q7). Bit 0 set on talk, bit 13 set on specific messages.</summary>
+    public QuestFlags GuardGossip1 { get; set; }
+
+    /// <summary>Act II: guard gossip (game quest A2Q8). Bit 0 set on talk.</summary>
+    public QuestFlags GuardGossip2 { get; set; }
 
     public static ActIVQuests Read(ref BitReader reader) => new()
     {
@@ -142,9 +149,9 @@ public partial class ActIVQuests
         TerrorsEnd = (QuestFlags)reader.ReadUInt16(),
         Hellforge = (QuestFlags)reader.ReadUInt16(),
         Completion = (QuestFlags)reader.ReadUInt16(),
-        Reserved1 = (QuestFlags)reader.ReadUInt16(),
-        Reserved2 = (QuestFlags)reader.ReadUInt16(),
-        Reserved3 = (QuestFlags)reader.ReadUInt16()
+        FlavieGossip = (QuestFlags)reader.ReadUInt16(),
+        GuardGossip1 = (QuestFlags)reader.ReadUInt16(),
+        GuardGossip2 = (QuestFlags)reader.ReadUInt16()
     };
 
     public void Write(ref BitWriter writer)
@@ -154,72 +161,84 @@ public partial class ActIVQuests
         writer.WriteUInt16((ushort)TerrorsEnd);
         writer.WriteUInt16((ushort)Hellforge);
         writer.WriteUInt16((ushort)Completion);
-        writer.WriteUInt16((ushort)Reserved1);
-        writer.WriteUInt16((ushort)Reserved2);
-        writer.WriteUInt16((ushort)Reserved3);
+        writer.WriteUInt16((ushort)FlavieGossip);
+        writer.WriteUInt16((ushort)GuardGossip1);
+        writer.WriteUInt16((ushort)GuardGossip2);
     }
 }
 
 /// <summary>
-/// Act V quests (16 slots × 2 bytes = 32 bytes).
+/// Act V quests (16 slots × 2 bytes = 32 bytes, quest record slots 32-47).
+/// The game only processes slots 0-41; slots 42-47 are never used.
 /// </summary>
 public partial class ActVQuests
 {
-    public QuestFlags Introduction { get; set; }
-    public QuestFlags Reserved1 { get; set; }
-    public QuestFlags Reserved2 { get; set; }
+    /// <summary>Act III: Dark Wanderer event (game quest A3Q7). Bit 0 set once seen.</summary>
+    public QuestFlags DarkWanderer { get; set; }
+
+    /// <summary>Act IV: Hadriel's gossip (game quest A4Q4). Typically 0.</summary>
+    public QuestFlags HadrielGossip { get; set; }
+
+    /// <summary>Unused slot (not referenced by the game).</summary>
+    public QuestFlags Unused34 { get; set; }
     public QuestFlags SiegeOnHarrogath { get; set; }
     public QuestFlags RescueOnMountArreat { get; set; }
     public QuestFlags PrisonOfIce { get; set; }
     public QuestFlags BetrayalOfHarrogath { get; set; }
     public QuestFlags RiteOfPassage { get; set; }
     public QuestFlags EveOfDestruction { get; set; }
-    public QuestFlags Completion { get; set; }
-    public QuestFlags Reserved3 { get; set; }
-    public QuestFlags Reserved4 { get; set; }
-    public QuestFlags Reserved5 { get; set; }
-    public QuestFlags Reserved6 { get; set; }
-    public QuestFlags Reserved7 { get; set; }
-    public QuestFlags Reserved8 { get; set; }
+
+    /// <summary>
+    /// Akara's stat/skill reset (slot 41). <see cref="QuestFlags.RewardGranted"/> = reset used,
+    /// <see cref="QuestFlags.RewardPending"/> = reset available.
+    /// </summary>
+    public QuestFlags AkaraRespec { get; set; }
+
+    public QuestFlags Unused42 { get; set; }
+    public QuestFlags Unused43 { get; set; }
+    public QuestFlags Unused44 { get; set; }
+    public QuestFlags Unused45 { get; set; }
+    public QuestFlags Unused46 { get; set; }
+    public QuestFlags Unused47 { get; set; }
 
     public static ActVQuests Read(ref BitReader reader) => new()
     {
-        Introduction = (QuestFlags)reader.ReadUInt16(),
-        Reserved1 = (QuestFlags)reader.ReadUInt16(),
-        Reserved2 = (QuestFlags)reader.ReadUInt16(),
+        DarkWanderer = (QuestFlags)reader.ReadUInt16(),
+        HadrielGossip = (QuestFlags)reader.ReadUInt16(),
+        Unused34 = (QuestFlags)reader.ReadUInt16(),
         SiegeOnHarrogath = (QuestFlags)reader.ReadUInt16(),
         RescueOnMountArreat = (QuestFlags)reader.ReadUInt16(),
         PrisonOfIce = (QuestFlags)reader.ReadUInt16(),
         BetrayalOfHarrogath = (QuestFlags)reader.ReadUInt16(),
         RiteOfPassage = (QuestFlags)reader.ReadUInt16(),
         EveOfDestruction = (QuestFlags)reader.ReadUInt16(),
-        Completion = (QuestFlags)reader.ReadUInt16(),
-        Reserved3 = (QuestFlags)reader.ReadUInt16(),
-        Reserved4 = (QuestFlags)reader.ReadUInt16(),
-        Reserved5 = (QuestFlags)reader.ReadUInt16(),
-        Reserved6 = (QuestFlags)reader.ReadUInt16(),
-        Reserved7 = (QuestFlags)reader.ReadUInt16(),
-        Reserved8 = (QuestFlags)reader.ReadUInt16()
+        AkaraRespec = (QuestFlags)reader.ReadUInt16(),
+        Unused42 = (QuestFlags)reader.ReadUInt16(),
+        Unused43 = (QuestFlags)reader.ReadUInt16(),
+        Unused44 = (QuestFlags)reader.ReadUInt16(),
+        Unused45 = (QuestFlags)reader.ReadUInt16(),
+        Unused46 = (QuestFlags)reader.ReadUInt16(),
+        Unused47 = (QuestFlags)reader.ReadUInt16()
     };
 
     public void Write(ref BitWriter writer)
     {
-        writer.WriteUInt16((ushort)Introduction);
-        writer.WriteUInt16((ushort)Reserved1);
-        writer.WriteUInt16((ushort)Reserved2);
+        writer.WriteUInt16((ushort)DarkWanderer);
+        writer.WriteUInt16((ushort)HadrielGossip);
+        writer.WriteUInt16((ushort)Unused34);
         writer.WriteUInt16((ushort)SiegeOnHarrogath);
         writer.WriteUInt16((ushort)RescueOnMountArreat);
         writer.WriteUInt16((ushort)PrisonOfIce);
         writer.WriteUInt16((ushort)BetrayalOfHarrogath);
         writer.WriteUInt16((ushort)RiteOfPassage);
         writer.WriteUInt16((ushort)EveOfDestruction);
-        writer.WriteUInt16((ushort)Completion);
-        writer.WriteUInt16((ushort)Reserved3);
-        writer.WriteUInt16((ushort)Reserved4);
-        writer.WriteUInt16((ushort)Reserved5);
-        writer.WriteUInt16((ushort)Reserved6);
-        writer.WriteUInt16((ushort)Reserved7);
-        writer.WriteUInt16((ushort)Reserved8);
+        writer.WriteUInt16((ushort)AkaraRespec);
+        writer.WriteUInt16((ushort)Unused42);
+        writer.WriteUInt16((ushort)Unused43);
+        writer.WriteUInt16((ushort)Unused44);
+        writer.WriteUInt16((ushort)Unused45);
+        writer.WriteUInt16((ushort)Unused46);
+        writer.WriteUInt16((ushort)Unused47);
     }
 }
 

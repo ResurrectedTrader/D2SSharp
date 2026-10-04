@@ -72,9 +72,10 @@ public class OverlayTests
         Assert.Equal(parsed.Character.Preview.ExpansionSaveTime, overlay.Character.Preview.ExpansionSaveTime);
         Assert.Equal(parsed.Character.Preview.ClassicSaveTime, overlay.Character.Preview.ClassicSaveTime);
         Assert.Equal(parsed.Character.Preview.GuildEmblemColor, overlay.Character.Preview.GuildEmblemColor);
+        Assert.Equal(parsed.Character.Preview.GameVersion, overlay.Character.Preview.GameVersion);
         Assert.Equal(parsed.Character.Preview.ExpansionExperience, overlay.Character.Preview.ExpansionExperience);
         Assert.Equal(parsed.Character.Preview.ClassicExperience, overlay.Character.Preview.ClassicExperience);
-        Assert.Equal(parsed.Character.Preview.Unk1, overlay.Character.Preview.Unk1);
+        Assert.Equal(parsed.Character.Preview.Reserved, overlay.Character.Preview.Reserved);
 
         // Preview items
         AssertPreviewItemEquals(parsed.Character.Preview.LeftHand, overlay.Character.Preview.LeftHand);
@@ -283,7 +284,7 @@ public class OverlayTests
         Assert.Equal(parsed.Character.MercData.HasMerc, overlay.Character.MercData.HasMerc);
 
         // Preview data - v104+ specific fields
-        Assert.Equal(parsed.Character.Preview.Unk1, overlay.Character.Preview.Unk1);
+        Assert.Equal(parsed.Character.Preview.Reserved, overlay.Character.Preview.Reserved);
         Assert.Equal((byte)parsed.Character.Preview.GuildEmblemColor, overlay.Character.Preview.GuildEmblemColor);
         Assert.Equal(parsed.Character.Preview.GameVersion, overlay.Character.Preview.GameVersion);
         Assert.Equal(parsed.Character.Preview.PreviewPadding, overlay.Character.Preview.PreviewPadding);

@@ -61,8 +61,8 @@ public partial class Item
     public bool PlayerGold { get; set; }
 
     // --- Quest item data (compact) ---
-    /// <summary>Quest difficulty stat value (compact quest items with diff check).</summary>
-    public int? QuestDifficulty { get; set; }
+    /// <summary>Difficulty the quest item was found in (compact quest items with diff check).</summary>
+    public Difficulty? QuestDifficulty { get; set; }
 
     /// <summary>Item random seed.</summary>
     public uint ItemSeed { get; set; }
@@ -88,7 +88,11 @@ public partial class Item
     /// <summary>Personalized name (if personalized).</summary>
     public string PersonalizedName { get; set; } = "";
 
-    /// <summary>Realm data. Old format: 2 x uint32. New format (Version > 96): 4 x uint32.</summary>
+    /// <summary>
+    /// Opaque 128-bit realm data. Never generated or interpreted by the client.
+    /// Version > 96: 4 x uint32. Versions 87-96: 2 x uint32 (+1 uint32 discarded by the game for v94-96),
+    /// which the game maps to elements [2] and [3] of the 128-bit value.
+    /// </summary>
     public uint[]? RealmData { get; set; }
 
     /// <summary>Defense value (armor only).</summary>
@@ -119,14 +123,17 @@ public partial class Item
     public List<Item?> Sockets { get; set; } = [];
 
     // --- v100+ chronicle data (IFLAG_CHRONICLE, flag bit 28 = 0x10000000) ---
-    /// <summary>Chronicle ID (16 bits, v100+ with chronicle flag).</summary>
+    /// <summary>
+    /// String table ID of the name of whatever dropped the item (16 bits, v100+ with chronicle flag).
+    /// Becomes <see cref="ChronicleEntry.Source"/> when the chronicle entry is recorded.
+    /// </summary>
     public ushort? ChronicleId { get; set; }
 
-    /// <summary>Chronicle timestamp in minutes since custom epoch (32 bits, when IFLAG_CHRONICLE_COMPACT bit 29 is NOT set).</summary>
+    /// <summary>When the item dropped, in minutes since the Unix epoch, UTC (32 bits, when IFLAG_CHRONICLE_COMPACT bit 29 is NOT set).</summary>
     public uint? ChronicleTimestamp { get; set; }
 
-    /// <summary>Characters that would receive the chronicle entry when the item is identified (up to 8, v100+).</summary>
-    public List<CharacterIdentity>? ChronicleRecipients { get; set; }
+    /// <summary>64-bit game account IDs that receive the chronicle entry when the item is identified (up to 8, v100+).</summary>
+    public List<ulong>? ChronicleRecipients { get; set; }
 
     // --- v100+ advanced stash data (AdvancedStashStackable column in items.txt) ---
     /// <summary>Stack size for items in advanced stash tabs (8 bits, v100+).</summary>
@@ -256,7 +263,7 @@ public partial class Item
         {
             var questDiffStat = externalData.GetStatInfo(StatId.QuestItemDifficulty, saveVersion);
             int rawValue = (int)reader.ReadBits(questDiffStat.SaveBits);
-            QuestDifficulty = (rawValue - questDiffStat.SaveAdd) << questDiffStat.ValShift;
+            QuestDifficulty = (Difficulty)((rawValue - questDiffStat.SaveAdd) << questDiffStat.ValShift);
         }
 
         // Realm data (version > 86, bCheckForHeader=true for save files)
@@ -634,7 +641,7 @@ public partial class Item
         if (saveVersion > 92 && itemInfo.IsQuest && itemInfo.QuestDiffCheck)
         {
             var questDiffStat = externalData.GetStatInfo(StatId.QuestItemDifficulty, saveVersion);
-            int rawValue = ((QuestDifficulty ?? 0) >> questDiffStat.ValShift) + questDiffStat.SaveAdd;
+            int rawValue = ((int)(QuestDifficulty ?? 0) >> questDiffStat.ValShift) + questDiffStat.SaveAdd;
             writer.WriteBits((uint)rawValue, questDiffStat.SaveBits);
         }
 
@@ -1012,16 +1019,28 @@ public partial class Item
         if (saveVersion > 96)
         {
             // New format: 4 x uint32
-            for (int i = 0; i < 4; i++)
-                writer.WriteUInt32(i < RealmData!.Length ? RealmData[i] : 0);
+            if (RealmData!.Length < 4)
+            {
+                // Read from the old format: the game loads the two old dwords into [2] and [3]
+                writer.WriteUInt32(0);
+                writer.WriteUInt32(0);
+                writer.WriteUInt32(RealmData.Length > 0 ? RealmData[0] : 0);
+                writer.WriteUInt32(RealmData.Length > 1 ? RealmData[1] : 0);
+            }
+            else
+            {
+                for (int i = 0; i < 4; i++)
+                    writer.WriteUInt32(RealmData[i]);
+            }
         }
         else
         {
-            // Old format: 2 x uint32 + padding
-            writer.WriteUInt32(RealmData!.Length > 0 ? RealmData[0] : 0);
-            writer.WriteUInt32(RealmData.Length > 1 ? RealmData[1] : 0);
+            // Old format: 2 x uint32 (+ 1 discarded uint32 for v94-96)
+            int offset = RealmData!.Length >= 4 ? 2 : 0;
+            writer.WriteUInt32(RealmData[offset]);
+            writer.WriteUInt32(RealmData.Length > offset + 1 ? RealmData[offset + 1] : 0);
             if (saveVersion > 93)
-                writer.WriteUInt32(RealmData.Length > 2 ? RealmData[2] : 0);
+                writer.WriteUInt32(offset == 0 && RealmData.Length > 2 ? RealmData[2] : 0);
         }
     }
 
@@ -1118,13 +1137,9 @@ public partial class Item
         if (count > 8) count = 8;
         if (count <= 0) return;
 
-        ChronicleRecipients = new List<CharacterIdentity>(count);
+        ChronicleRecipients = new List<ulong>(count);
         for (int i = 0; i < count; i++)
-        {
-            uint gameAccountId = reader.ReadUInt32();
-            uint characterId = reader.ReadUInt32();
-            ChronicleRecipients.Add(new CharacterIdentity { GameAccountId = gameAccountId, CharacterId = characterId });
-        }
+            ChronicleRecipients.Add(reader.ReadUInt64());
     }
 
     /// <summary>
@@ -1158,10 +1173,7 @@ public partial class Item
         if (ChronicleRecipients != null)
         {
             for (int i = 0; i < count && i < ChronicleRecipients.Count; i++)
-            {
-                writer.WriteUInt32(ChronicleRecipients[i].GameAccountId);
-                writer.WriteUInt32(ChronicleRecipients[i].CharacterId);
-            }
+                writer.WriteUInt64(ChronicleRecipients[i]);
         }
     }
 

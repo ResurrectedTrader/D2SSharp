@@ -78,7 +78,7 @@ The library uses `saveVersion` to distinguish formats:
 
 ### Shared Stash Tab Format
 
-Each stash tab has a 64-byte header: Magic(4) + StashFormat(4) + ItemFormat(4) + Gold(4) + Size(2) + Season(2) + TabType(1) + Reserved(43).
+Each stash tab has a 64-byte header: Magic(4) + StashFormat(4) + SaveVersion(4) + Gold(4) + Size(2) + Season(2) + TabType(1) + Padding(3) + WithdrawOnlyData(20) + Padding(20). A non-zero first dword of WithdrawOnlyData makes the tab withdraw-only.
 
 - **StashFormat < 2**: TabType is forced to Normal on read (game ignores the byte). Chronicle tabs are skipped entirely on write.
 - **StashFormat >= 2**: TabType determines the tab body content:

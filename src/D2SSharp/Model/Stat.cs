@@ -6,7 +6,7 @@ namespace D2SSharp.Model;
 /// <summary>
 /// A single stat (used for both player stats and item stats).
 /// </summary>
-public partial record class Stat
+public partial record Stat
 {
     /// <summary>Stat ID from ItemStatCost.txt</summary>
     public StatId Id { get; set; }

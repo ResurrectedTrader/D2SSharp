@@ -133,12 +133,12 @@ public partial class DemonData
     /// <summary>Struct padding (uninitialized data).</summary>
     public ushort Padding0E { get; set; }
 
-    /// <summary>Ladder flag of the game the demon was spawned in.</summary>
-    public bool IsLadder { get; set; }
+    /// <summary>Non-zero if the game the demon was spawned in was a ladder game.</summary>
+    public uint IsLadder { get; set; }
 
     /// <summary>
     /// Game type of the game the demon was spawned in (likely the game mode: 0 = single player,
-    /// 3 = Battle.net, ...). When non-zero, or when <see cref="IsLadder"/> is set, monster stats
+    /// 3 = Battle.net, ...). When non-zero, or when <see cref="IsLadder"/> is non-zero, monster stats
     /// are calculated from the online MonLvl columns.
     /// </summary>
     public byte GameType { get; set; }
@@ -152,8 +152,8 @@ public partial class DemonData
     /// <summary>Monster level used for stat calculation.</summary>
     public byte MonsterLevel { get; set; }
 
-    /// <summary>Whether the demon spawned in a terrorized area.</summary>
-    public bool IsTerrorized { get; set; }
+    /// <summary>Non-zero if the demon spawned in a terrorized area.</summary>
+    public byte IsTerrorized { get; set; }
 
     /// <summary>Struct padding (uninitialized data).</summary>
     public ushort Padding1E { get; set; }
@@ -177,7 +177,7 @@ public partial class DemonData
     public int PlayerCountSkillBonus { get; set; }
 
     /// <summary>Player count bonus difficulty.</summary>
-    public Difficulty PlayerCountDifficulty { get; set; }
+    public int PlayerCountDifficulty { get; set; }
 
     /// <summary>Player count (sets the monster_playercount stat, minimum 1).</summary>
     public int PlayerCount { get; set; }
@@ -211,12 +211,12 @@ public partial class DemonData
         demon.Difficulty = (Difficulty)reader.ReadByte();             // 0x0C
         demon.GameVersion = (GameVersion)reader.ReadByte();           // 0x0D
         demon.Padding0E = reader.ReadUInt16();                        // 0x0E
-        demon.IsLadder = reader.ReadUInt32() != 0;                    // 0x10
+        demon.IsLadder = reader.ReadUInt32();                         // 0x10
         demon.GameType = reader.ReadByte();                           // 0x14
         reader.ReadBytes(demon.Padding15);                            // 0x15 (3 bytes)
         demon.LevelId = reader.ReadUInt32();                          // 0x18
         demon.MonsterLevel = reader.ReadByte();                       // 0x1C
-        demon.IsTerrorized = reader.ReadByte() != 0;                  // 0x1D
+        demon.IsTerrorized = reader.ReadByte();                       // 0x1D
         demon.Padding1E = reader.ReadUInt16();                        // 0x1E
         demon.TerrorZoneParam = reader.ReadUInt32();                  // 0x20
         demon.LevelBonus = reader.ReadUInt32();                       // 0x24
@@ -224,7 +224,7 @@ public partial class DemonData
         demon.PlayerCountHpBonus = reader.ReadInt32();                // 0x2C
         demon.PlayerCountExperienceBonus = reader.ReadInt32();        // 0x30
         demon.PlayerCountSkillBonus = reader.ReadInt32();             // 0x34
-        demon.PlayerCountDifficulty = (Difficulty)reader.ReadInt32(); // 0x38
+        demon.PlayerCountDifficulty = reader.ReadInt32();             // 0x38
         demon.PlayerCount = reader.ReadInt32();                       // 0x3C
         reader.ReadBytes(demon.Components);                           // 0x40 (16 bytes)
         reader.ReadBytes(demon.MonUMod);                              // 0x50 (9 bytes)
@@ -260,12 +260,12 @@ public partial class DemonData
         writer.WriteByte((byte)Difficulty);                           // 0x0C
         writer.WriteByte((byte)GameVersion);                          // 0x0D
         writer.WriteUInt16(Padding0E);                                // 0x0E
-        writer.WriteUInt32(IsLadder ? 1u : 0u);                       // 0x10
+        writer.WriteUInt32(IsLadder);                                 // 0x10
         writer.WriteByte(GameType);                                   // 0x14
         writer.WriteBytes(Padding15);                                 // 0x15 (3 bytes)
         writer.WriteUInt32(LevelId);                                  // 0x18
         writer.WriteByte(MonsterLevel);                               // 0x1C
-        writer.WriteByte((byte)(IsTerrorized ? 1 : 0));               // 0x1D
+        writer.WriteByte(IsTerrorized);                               // 0x1D
         writer.WriteUInt16(Padding1E);                                // 0x1E
         writer.WriteUInt32(TerrorZoneParam);                          // 0x20
         writer.WriteUInt32(LevelBonus);                               // 0x24
@@ -273,7 +273,7 @@ public partial class DemonData
         writer.WriteInt32(PlayerCountHpBonus);                        // 0x2C
         writer.WriteInt32(PlayerCountExperienceBonus);                // 0x30
         writer.WriteInt32(PlayerCountSkillBonus);                     // 0x34
-        writer.WriteInt32((int)PlayerCountDifficulty);                // 0x38
+        writer.WriteInt32(PlayerCountDifficulty);                     // 0x38
         writer.WriteInt32(PlayerCount);                               // 0x3C
         writer.WriteBytes(Components);                                // 0x40 (16 bytes)
         writer.WriteBytes(MonUMod);                                   // 0x50 (9 bytes)

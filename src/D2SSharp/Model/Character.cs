@@ -8,7 +8,7 @@ namespace D2SSharp.Model;
 /// </summary>
 public partial class Character
 {
-    /// <summary>Section size in bytes for v<=103.</summary>
+    /// <summary>Section size in bytes for v&lt;=103.</summary>
     public const int SizeV103 = 319;
 
     /// <summary>Section size in bytes for v>=104.</summary>

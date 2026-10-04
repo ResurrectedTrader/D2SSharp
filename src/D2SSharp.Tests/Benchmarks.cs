@@ -1,6 +1,4 @@
 using BenchmarkDotNet.Attributes;
-using BenchmarkDotNet.Running;
-using D2SSharp.Data;
 using D2SSharp.Model;
 
 namespace D2SSharp.Tests;

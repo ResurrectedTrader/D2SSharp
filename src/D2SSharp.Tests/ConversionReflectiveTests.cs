@@ -195,9 +195,11 @@ public class ConversionReflectiveTests
         }
 
         // Handle ItemsSection specially (has Count and indexer)
-        if (expected is ItemsSection expectedItems && converted is ItemsSection convertedItems)
+        if (expected is ItemsSection && converted is ItemsSection)
         {
-            return CompareItemsSections(expectedItems, convertedItems, path);
+            // Skip index-based comparison entirely - use position-based matching instead
+            // Count difference will be shown in the position-based summary
+            return 0;
         }
 
         // Handle complex objects
@@ -255,12 +257,6 @@ public class ConversionReflectiveTests
         return differences;
     }
 
-    private int CompareItemsSections(ItemsSection expected, ItemsSection converted, string path)
-    {
-        // Skip index-based comparison entirely - use position-based matching instead
-        // Count difference will be shown in the position-based summary
-        return 0;
-    }
 
     private int CompareComplexObjects(object expected, object converted, string path)
     {

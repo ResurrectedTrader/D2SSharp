@@ -57,7 +57,7 @@ public partial class PreviewData
     /// <summary>Preview data for the item equipped in the head slot.</summary>
     public PreviewItem Head { get; set; } = new();
 
-    /// <summary>Character name. v<=103: 60 bytes. v>=104: 96 bytes.</summary>
+    /// <summary>Character name. v&lt;=103: 60 bytes. v>=104: 96 bytes.</summary>
     public string Name { get; set; } = "";
 
     /// <summary>Reserved bytes after Name (always written as zero, never read by the game).</summary>

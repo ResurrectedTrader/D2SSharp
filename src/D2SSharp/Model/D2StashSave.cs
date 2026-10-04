@@ -4,7 +4,7 @@ using D2SSharp.IO;
 namespace D2SSharp.Model;
 
 /// <summary>
-/// Diablo 2 Resurrected shared stash save file - extends List<D2StashTab> for direct tab access.
+/// Diablo 2 Resurrected shared stash save file - extends <see cref="List{T}"/> for direct tab access.
 /// </summary>
 public partial class D2StashSave : List<D2StashTab>
 {

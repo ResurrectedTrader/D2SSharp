@@ -545,7 +545,7 @@ public class TxtFileExternalData : IExternalData
                 children[itemType.Equiv2].Add(i);
         }
 
-        var descendantsByIndex = new HashSet<uint>[itemTypes.Length];
+        var descendantsByIndex = new HashSet<uint>?[itemTypes.Length];
 
         HashSet<uint> ComputeDescendants(int index)
         {

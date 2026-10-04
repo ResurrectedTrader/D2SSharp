@@ -285,7 +285,7 @@ public class OverlayTests
 
         // Preview data - v104+ specific fields
         Assert.Equal(parsed.Character.Preview.Reserved, overlay.Character.Preview.Reserved);
-        Assert.Equal((byte)parsed.Character.Preview.GuildEmblemColor, overlay.Character.Preview.GuildEmblemColor);
+        Assert.Equal(parsed.Character.Preview.GuildEmblemColor, overlay.Character.Preview.GuildEmblemColor);
         Assert.Equal(parsed.Character.Preview.GameVersion, overlay.Character.Preview.GameVersion);
         Assert.Equal(parsed.Character.Preview.PreviewPadding, overlay.Character.Preview.PreviewPadding);
 

@@ -4,7 +4,7 @@ using D2SSharp.IO;
 namespace D2SSharp.Model;
 
 /// <summary>
-/// Items section container - extends List<Item> for direct item access.
+/// Items section container - extends <see cref="List{T}"/> for direct item access.
 /// </summary>
 public partial class ItemsSection : List<Item>
 {

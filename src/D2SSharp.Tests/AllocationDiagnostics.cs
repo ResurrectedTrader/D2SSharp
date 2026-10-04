@@ -69,7 +69,7 @@ public class AllocationDiagnostics
 
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         before = GC.GetAllocatedBytesForCurrentThread();
-        var item1 = new Item();
+        _ = new Item();
         after = GC.GetAllocatedBytesForCurrentThread();
         _output.WriteLine($"Empty Item: {after - before} bytes");
 
@@ -91,31 +91,31 @@ public class AllocationDiagnostics
 
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         before = GC.GetAllocatedBytesForCurrentThread();
-        var list1 = new List<Stat>();
+        _ = new List<Stat>();
         after = GC.GetAllocatedBytesForCurrentThread();
         _output.WriteLine($"Empty List<Stat>: {after - before} bytes");
 
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         before = GC.GetAllocatedBytesForCurrentThread();
-        var list2 = new List<Stat>(10);
+        _ = new List<Stat>(10);
         after = GC.GetAllocatedBytesForCurrentThread();
         _output.WriteLine($"List<Stat> capacity 10: {after - before} bytes");
 
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         before = GC.GetAllocatedBytesForCurrentThread();
-        var list3 = new List<Item?>();
+        _ = new List<Item?>();
         after = GC.GetAllocatedBytesForCurrentThread();
         _output.WriteLine($"Empty List<Item?>: {after - before} bytes");
 
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         before = GC.GetAllocatedBytesForCurrentThread();
-        var qd = new RareCraftQualityData();
+        _ = new RareCraftQualityData();
         after = GC.GetAllocatedBytesForCurrentThread();
         _output.WriteLine($"RareCraftQualityData: {after - before} bytes");
 
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         before = GC.GetAllocatedBytesForCurrentThread();
-        var qd2 = new SetUniqueQualityData();
+        _ = new SetUniqueQualityData();
         after = GC.GetAllocatedBytesForCurrentThread();
         _output.WriteLine($"SetUniqueQualityData: {after - before} bytes");
 

@@ -330,7 +330,7 @@ public partial class Item
         // Quality-specific data
         int itemIndex = externalData.GetItemIndex(ItemCode, saveVersion);
         var itemInfo = externalData.GetItemInfo(itemIndex, saveVersion);
-        QualityData = ReadQualityData(ref reader, Quality, Flags.HasFlag(ItemFlags.Identified), itemInfo, externalData.GetMagicPrefixOffset(saveVersion));
+        QualityData = ReadQualityData(ref reader, Quality, itemInfo, externalData.GetMagicPrefixOffset(saveVersion));
 
         // Runeword ID
         if (Flags.HasFlag(ItemFlags.Runeword))
@@ -455,7 +455,7 @@ public partial class Item
     /// Note: For save files (version 96), quality data is ALWAYS present regardless of identification.
     /// C++ uses condition: (bServer || identified), and bServer=TRUE for save files.
     /// </summary>
-    private static ItemQualityData? ReadQualityData(ref BitReader reader, ItemQuality quality, bool identified, ItemTypeInfo itemInfo, int magicPrefixOffset)
+    private static ItemQualityData? ReadQualityData(ref BitReader reader, ItemQuality quality, ItemTypeInfo itemInfo, int magicPrefixOffset)
     {
         // For save files, quality data is always present (C++: bServer || identified, bServer=TRUE for saves)
         return quality switch
@@ -708,7 +708,7 @@ public partial class Item
         }
         else if (Flags.HasFlag(ItemFlags.Personalized))
         {
-            WriteString(ref writer, PersonalizedName ?? "", saveVersion);
+            WriteString(ref writer, PersonalizedName, saveVersion);
         }
 
         // Realm data

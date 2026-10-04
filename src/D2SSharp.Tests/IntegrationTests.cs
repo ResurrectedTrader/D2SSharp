@@ -33,8 +33,8 @@ public class IntegrationTests
         uint magic = reader.ReadUInt32();
         Assert.Equal(D2Save.Magic, magic);
         uint version = reader.ReadUInt32();
-        uint fileSize = reader.ReadUInt32();
-        uint checksum = reader.ReadUInt32();
+        _ = reader.ReadUInt32(); // file size
+        _ = reader.ReadUInt32(); // checksum
         readPositions.Add(("Header", reader.BytePosition));
 
         // Character (319 bytes for v<=103, 387 bytes for v>=104)
@@ -407,8 +407,8 @@ public class IntegrationTests
         var data = File.ReadAllBytes(Path.Combine("Resources", "105", "ChaosSC.d2s"));
         var save = D2Save.Read(data);
 
-        Assert.Equal(Enums.GameVersion.ReignOfTheWarlock, save.Character.Preview.GameVersion);
-        Assert.Equal(Enums.CharacterClass.Warlock, save.Character.Class);
+        Assert.Equal(GameVersion.ReignOfTheWarlock, save.Character.Preview.GameVersion);
+        Assert.Equal(CharacterClass.Warlock, save.Character.Class);
         Assert.NotNull(save.Demon);
         Assert.True(save.Demon.HasDemon);
         Assert.NotNull(save.Demon.DemonData);
@@ -500,10 +500,10 @@ public class IntegrationTests
         var data = File.ReadAllBytes(Path.Combine("Resources", "99", "Roka.d2s"));
         var original = D2Save.Read(data);
 
-        Assert.True(original.Character.Flags.HasFlag(Enums.CharacterFlags.Expansion), "Source save should be expansion");
+        Assert.True(original.Character.Flags.HasFlag(CharacterFlags.Expansion), "Source save should be expansion");
         Assert.NotNull(original.MercItems);
         Assert.NotNull(original.IronGolem);
-        _output.WriteLine($"Original v{original.Version}: Expansion={original.Character.Flags.HasFlag(Enums.CharacterFlags.Expansion)}, MercItems={original.MercItems != null}, IronGolem={original.IronGolem != null}");
+        _output.WriteLine($"Original v{original.Version}: Expansion={original.Character.Flags.HasFlag(CharacterFlags.Expansion)}, MercItems={original.MercItems != null}, IronGolem={original.IronGolem != null}");
 
         // Convert to v105
         var buffer105 = new byte[data.Length * 2];
@@ -511,7 +511,7 @@ public class IntegrationTests
 
         // Read back — must still have expansion sections
         var save105 = D2Save.Read(buffer105.AsSpan(0, written105));
-        Assert.Equal(Enums.GameVersion.Expansion, save105.Character.Preview.GameVersion);
+        Assert.Equal(GameVersion.Expansion, save105.Character.Preview.GameVersion);
         Assert.NotNull(save105.MercItems);
         Assert.NotNull(save105.IronGolem);
         _output.WriteLine($"v105: GameVersion={save105.Character.Preview.GameVersion}, MercItems={save105.MercItems != null}, IronGolem={save105.IronGolem != null}");
@@ -522,10 +522,10 @@ public class IntegrationTests
 
         // Read back — must still have expansion sections and flag restored
         var restored = D2Save.Read(buffer99.AsSpan(0, written99));
-        Assert.True(restored.Character.Flags.HasFlag(Enums.CharacterFlags.Expansion), "Restored save should have Expansion flag");
+        Assert.True(restored.Character.Flags.HasFlag(CharacterFlags.Expansion), "Restored save should have Expansion flag");
         Assert.NotNull(restored.MercItems);
         Assert.NotNull(restored.IronGolem);
-        _output.WriteLine($"Restored v{restored.Version}: Expansion={restored.Character.Flags.HasFlag(Enums.CharacterFlags.Expansion)}, MercItems={restored.MercItems != null}, IronGolem={restored.IronGolem != null}");
+        _output.WriteLine($"Restored v{restored.Version}: Expansion={restored.Character.Flags.HasFlag(CharacterFlags.Expansion)}, MercItems={restored.MercItems != null}, IronGolem={restored.IronGolem != null}");
     }
 
     /// <summary>
